@@ -183,3 +183,79 @@ firmware — will return it to full function.
 Nothing. This report authorises no device operation. No further write of any kind is authorised
 against this device by software; recovery requires physical access under the guidance of a qualified
 technician or the vendor.
+
+---
+
+# ADDENDUM — a non-invasive recovery path does exist
+
+The earlier conclusion ("open the case or RMA") was wrong. An independent read-only audit of the
+binary found a reset-time path into the intact resident bootloader that needs no screwdriver.
+
+## The decisive code
+
+```
+08002a2a  mov  r0, sb            ; sb = GPIOA
+08002a2c  movs r1, #0xf          ; pin 15
+08002a2e  bl   sub_80024C0       ; returns 1 if the pin reads high, 0 if low
+08002a32  cbz  r0, 0x08002a44    ; <-- low  => take the branch
+08002a34  ...                    ; high => fall through
+08002a3c  bl   sub_8002710       ;     the boot gate, then jump to the application
+08002a44  movs r5, #1            ; low  => R5 = 1, bypass the application
+```
+
+`sub_80024C0` masks `1 << 15` and reads the GPIO input register.
+
+| PA15 at reset | Result |
+|---|---|
+| **high** | application boots (the current, broken state) |
+| **low** | **resident bootloader stays up and serves commands** |
+
+## Why the settings store being erased helps
+
+`sub_800290C(1)` looks for a boot-state record. The store was erased by our transaction — verified
+blank, `cmd 4` = `0xC084` at `0x0801C000` — so no record is found, `0x080029DC` branches to the path
+that zeroes the RAM state, and **the PA15 test is what decides**. With a valid record present the
+store would have decided instead.
+
+## Why PA15 is reachable from outside
+
+Row 10 of the firmware's GPIO table at `0x0800A64C` is `GPIOA` pin `15`. The application's key
+scanner at `0x080095B0` treats **low as active** for that row, and its callbacks at `0x0800A48C` and
+`0x0800A49C` set and clear button bit `0x80` — the eighth logical shortcut button.
+
+**A hardware shortcut key is wired to PA15.** Holding it while the tablet powers on drives that pin
+low through the reset, which is exactly the condition the table requires.
+
+## Proposed action (for the owner's approval, not executed)
+
+1. **Unplug the tablet.**
+2. **Press and hold an express key** — start with the eighth; if that fails, try each of the eight.
+3. **Plug the USB cable back in while the key is still held**, keep holding for about three seconds.
+4. Release.
+
+Expected result: the device enumerates as **`28BD:FFF1`** and answers a bootloader command. Nothing
+else changes — if the pin is not the one the key drives, the tablet boots the application and the
+state is no worse than now.
+
+**Risk: none identified.** These are ordinary input keys. Holding one at power-on either enters the
+button matrix or lands in the bootloader branch. No write occurs until a bootloader command is sent,
+and none will be sent without a separate decision.
+
+## What would confirm it before committing
+
+- Enumerating as `28BD:FFF1` rather than `28BD:0936`.
+- A reply to `cmd 1` (`info`). This separates the DFU branch from the other branch that can expose
+  `FFF1` with its command processor disabled.
+- Only then: erase (verified blank by read-back) and write the stock image.
+
+## Verdicts from the audit
+
+| Candidate | Verdict |
+|---|---|
+| **PA15 + reset → resident DFU** | **unverified on this unit — the viable path** |
+| SRAM retention / first-SOF race | **impossible** — the scatter table zero-fills `0x20000488..0x200046BF`, including `0x20000628`, on every application start |
+| Cached phantom HID handle | impossible — needs a live collection |
+| Option bytes corrupted by our erase | impossible — `0x1FFFF800` is separate from main flash |
+| `xppen-tools.exe` recovery mode | impossible — no such command; needs a live interface anyway |
+| Published XP-Pen recovery | unverified — none found for this model |
+| Disabling `wespelam` | impossible — it is Microsoft's ELAM driver, not a tablet filter |
