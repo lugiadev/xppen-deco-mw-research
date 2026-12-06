@@ -20,8 +20,6 @@
       "Edit(/specs/decisions/instruments/**)",
       "Edit(/specs/CONSTITUTION.md)",
       "Edit(/specs/INDEX.md)",
-      "Edit(//c/Users/lugiadev/.claude/settings.json)",
-      "Edit(//c/Users/lugiadev/.claude/settings.local.json)",
       "Read(**/.env)",
       "Read(**/.env.local)",
       "Read(**/.env.production)",

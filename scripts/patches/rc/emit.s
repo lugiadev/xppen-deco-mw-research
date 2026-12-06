@@ -1,3 +1,6 @@
+@ RETIRED & UNSAFE (7dcaae3, CL-120): DO NOT FLASH. `refresh` (0x0800F898) and `loadStale`
+@ (0x0800F942) push {r4, lr} and return with pop {pc}. Preserved for postmortem study only.
+@
 @ origin: new - Track A RC, the release-candidate report emitter.
 @
 @ The emitter cave from scripts/patches/emitter/emitter.s, carried forward with exactly two changes:

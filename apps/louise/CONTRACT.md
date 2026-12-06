@@ -1,5 +1,12 @@
 # Louise Tablet Control — build contract
 
+> **Archive Status:** Complete offline/mock implementation (**165 unit tests passing** against
+> `MockTransport`), with wire report length corrected to **33 bytes** (`CL-118`). **Never
+> validated against working Performance RC hardware**: the target RC (`rc-e8443d821d31.bin`) was
+> retired after faulting on USB `IRQ67` (`7dcaae3`, `CL-120`, `MI_02` `WriteFile` timed out with
+> error 121). Preserved for architectural reference (specifically the measurement-gated `confirmed`
+> invariant).
+
 Two workers build against this. Neither may change it without saying so in their report.
 
 ## Protocol, verified against `rc-e8443d821d31.bin`

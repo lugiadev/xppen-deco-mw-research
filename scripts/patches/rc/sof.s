@@ -1,3 +1,6 @@
+@ RETIRED & UNSAFE (7dcaae3, CL-120): DO NOT FLASH. Line `ldr r0, [r0]` at 0x0800F634 treats
+@ 0x20000628 as a pointer-to-pointer instead of the USB state object base, faulting into B .
+@
 @ origin: new - Track A, the SOF clock and the arming pulse.
 @
 @ Hooked at 0x080050EA. The IRQ67 vector at 0x08003800+83*4 is 0x080050E9, whose body is

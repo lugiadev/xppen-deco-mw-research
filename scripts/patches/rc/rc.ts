@@ -1,3 +1,7 @@
+// RETIRED & UNSAFE (commit 7dcaae3, CL-120): DO NOT FLASH. Contains a fatal USB IRQ67 pointer
+// dereference in sof.s (0x0800F634) and stack-balance defects in emit.s. Preserved for postmortem
+// and offline analysis only.
+//
 // origin: new — Track A RC: the performance release candidate, one image, three features.
 //
 // WHAT IS IN THE IMAGE. Three independently testable changes and nothing else:
