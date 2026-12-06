@@ -40,3 +40,12 @@ what changed, because the change is the only thing that makes this repository it
 | `.claude/hooks/shellGuard.ts` | Louise Hub `.claude/hooks/shellGuard.ts` | private, same owner | New: gate enforcement read from `specs/decisions/*.md`. A device-write command or a network fetch is refused unless an active decision grants that class. Design-place protection replaced by blob-store protection. |
 | `.claude/hooks/coordinatorGuard.ts` | Louise Hub `.claude/hooks/coordinatorGuard.ts` | private, same owner | Studio tool branch removed; blob-store deny added; brief lint unchanged. |
 | `.claude/hooks/coordinatorCard.ts` | Louise Hub `.claude/hooks/coordinatorCard.ts` | private, same owner | Card text rewritten for this project; the measurement-honesty line and the device-write line added. |
+
+## scripts/host/
+
+| Path | Origin | Licence | What changed |
+| --- | --- | --- | --- |
+| `scripts/host/otdFilters.ts` | Official OpenTabletDriver plugin sources (`AbstractOTDPlugins`, `Kuuube-s-CHATTER-EXTERMINATOR`, `TabletDriverFilters`) | GPL-3.0 | Ported synchronous/spatial OTD filters (`RadialFollow`, `ChatterExterminator`, `HawkuNoiseReduction`) into TypeScript for Deco MW offline eval. |
+| `scripts/host/otdAsyncFilters.ts` | Official OpenTabletDriver plugin sources (`TabletDriverFilters`, `VoiDPlugins`, `Slimy_Scylla`, `AbstractOTDPlugins`) | GPL-3.0 | Ported `HawkuSmoothing`, `DevocubAntichatter`, `SlimyScyllaEma`, `Reconstructor`, and `BezierInterpolator` into deterministic TypeScript modules with `AsyncRangeTracker`. |
+| `scripts/host/kalman2d.ts` | `shmkle/TemporalResampler` v1.5.1 (`KalmanFilter`, `Matrix`) | GPL-3.0 | Ported the 6-state constant-jerk 1D Kalman predictor into standalone TypeScript matrix routines. |
+| `scripts/host/temporalResampler.ts` | `shmkle/TemporalResampler` v1.5.1 (and local HoverBridge fork) | GPL-3.0 | Ported into deterministic TypeScript with explicit `hoverBridge` toggle, `AsyncRangeTracker`, and injected `TabletSpec` resolution scale for offline replay and synthetic evaluation. |

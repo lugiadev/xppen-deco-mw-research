@@ -1,0 +1,156 @@
+{
+  "Revision": "0.6.8.1",
+  "Profiles": [
+    {
+      "Tablet": "XP-Pen Deco M",
+      "OutputMode": {
+        "Path": "VoiDPlugins.OutputMode.WinInkAbsoluteMode",
+        "Settings": [
+          {
+            "Property": "Sync",
+            "Value": false
+          },
+          {
+            "Property": "ForcedSync",
+            "Value": false
+          }
+        ],
+        "Enable": true
+      },
+      "Filters": [
+        {
+          "Path": "TemporalResampler",
+          "Settings": [
+            { "Property": "Frequency", "Value": 1000.0 },
+            { "Property": "frameShift", "Value": 0.0 },
+            { "Property": "followRadius", "Value": 0.0 },
+            { "Property": "latency", "Value": 0.0 },
+            { "Property": "reverseSmoothing", "Value": 1.0 },
+            { "Property": "extraFrames", "Value": false },
+            { "Property": "loggingEnabled", "Value": false }
+          ],
+          "Enable": true
+        }
+      ],
+      "AbsoluteModeSettings": {
+        "Display": {
+          "Width": 1920.0,
+          "Height": 1080.0,
+          "X": 960.0,
+          "Y": 540.0,
+          "Rotation": 0.0
+        },
+        "Tablet": {
+          "Width": 107.685,
+          "Height": 60.57281,
+          "X": 103.03615,
+          "Y": 60.26008,
+          "Rotation": 0.0
+        },
+        "EnableClipping": true,
+        "EnableAreaLimiting": false,
+        "LockAspectRatio": true
+      },
+      "RelativeModeSettings": {
+        "XSensitivity": 10.0,
+        "YSensitivity": 10.0,
+        "RelativeRotation": 0.0,
+        "RelativeResetDelay": "00:00:00.1000000"
+      },
+      "Bindings": {
+        "TipActivationThreshold": 1.0,
+        "TipButton": {
+          "Path": "VoiDPlugins.OutputMode.WindowsInkButtonHandler",
+          "Settings": [
+            {
+              "Property": "Button",
+              "Value": "Eraser Tip"
+            }
+          ],
+          "Enable": true
+        },
+        "EraserActivationThreshold": 1.0,
+        "EraserButton": null,
+        "PenButtons": [
+          null,
+          null
+        ],
+        "AuxButtons": [
+          {
+            "Path": "SmoothScroll.SmoothScrollBinding",
+            "Settings": [
+              { "Property": "Direction", "Value": "Up" },
+              { "Property": "Speed", "Value": 960 },
+              { "Property": "StartPercent", "Value": 35 },
+              { "Property": "RampMs", "Value": 450 },
+              { "Property": "TickMs", "Value": 8 },
+              { "Property": "MinPerPress", "Value": 120 },
+              { "Property": "MaxHoldMs", "Value": 30000 }
+            ],
+            "Enable": true
+          },
+          {
+            "Path": "SmoothScroll.SmoothScrollBinding",
+            "Settings": [
+              { "Property": "Direction", "Value": "Down" },
+              { "Property": "Speed", "Value": 960 },
+              { "Property": "StartPercent", "Value": 35 },
+              { "Property": "RampMs", "Value": 450 },
+              { "Property": "TickMs", "Value": 8 },
+              { "Property": "MinPerPress", "Value": 120 },
+              { "Property": "MaxHoldMs", "Value": 30000 }
+            ],
+            "Enable": true
+          },
+          {
+            "Path": "OpenTabletDriver.Desktop.Binding.KeyBinding",
+            "Settings": [{ "Property": "Key", "Value": "LeftAlt" }],
+            "Enable": true
+          },
+          {
+            "Path": "OpenTabletDriver.Desktop.Binding.KeyBinding",
+            "Settings": [{ "Property": "Key", "Value": "Space" }],
+            "Enable": true
+          },
+          {
+            "Path": "OpenTabletDriver.Desktop.Binding.MultiKeyBinding",
+            "Settings": [{ "Property": "Keys", "Value": "Control+Z" }],
+            "Enable": true
+          },
+          {
+            "Path": "OpenTabletDriver.Desktop.Binding.MultiKeyBinding",
+            "Settings": [{ "Property": "Keys", "Value": "Control+Plus" }],
+            "Enable": true
+          },
+          {
+            "Path": "OpenTabletDriver.Desktop.Binding.MultiKeyBinding",
+            "Settings": [{ "Property": "Keys", "Value": "Control+Minus" }],
+            "Enable": true
+          },
+          {
+            "Path": "OpenTabletDriver.Desktop.Binding.MultiKeyBinding",
+            "Settings": [{ "Property": "Keys", "Value": "Control+Y" }],
+            "Enable": true
+          }
+        ],
+        "MouseButtons": [],
+        "MouseScrollUp": null,
+        "MouseScrollDown": null,
+        "WheelBindings": [],
+        "DisablePressure": false,
+        "DisableTilt": false,
+        "DisableRotation": false,
+        "EnableDragBindings": false
+      }
+    }
+  ],
+  "LockUsableAreaDisplay": true,
+  "LockUsableAreaTablet": true,
+  "Tools": [
+    {
+      "Path": "QuickArea.QuickAreaTool",
+      "Settings": [],
+      "Enable": false
+    }
+  ]
+}

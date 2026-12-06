@@ -248,6 +248,19 @@ Any future experimental deployment should require **independent execution-level 
 
 ---
 
+## Beyond Firmware: Host-Side Input Optimization
+
+Following the decision to keep `XHW-01` permanently on **stock firmware**, Phase II evaluated legitimate **OpenTabletDriver (`0.6.8.1`)** host-side plugins against the Deco MW's physical `~211 Hz` (`200 counts/mm`) cadence, `180 Hz` display target, `osu!lazer` input architecture, and competitive legitimacy rules ([`docs/hostOptimization.md`](docs/hostOptimization.md)).
+
+### Findings & selected configuration
+
+- **Pipeline hazard (`osu!lazer` internal OTD):** Upstream `osu-framework` enables its internal `OpenTabletDriverHandler` by default. For external daemon filters to take effect in `osu!lazer`, internal **Settings → Input → Tablet** must be disabled so game input flows from the configured `WinInkAbsoluteMode` / `AbsoluteMode` external pipeline.
+- **No heavy hardware smoothing on stock `IT850B`:** Algebraic de-smoothing (`Reconstructor`) differentiates quantization jitter rather than recovering hidden signal (`+129%` stationary RMS noise and `79.6%` step overshoot), and predictive extrapolation (`Temporal Resampler` `Prediction Ratio > 0`, `Devocub Prediction`, `Frenet-Serret`) introduces `43.8%–79.6%` overshoot and competitive integrity concerns.
+- **Why stock `211 Hz` + `180 Hz` benefits from pure interpolation:** Although stock stationary hover jitter is already small (`0.283 px` RMS on the active `107.685 × 60.57 mm → 1920 × 1080` 16:9 area), zero-order hold across `211 Hz -> 180 Hz` creates `5.51 px` RMS circular contour staircase error at `220 mm/s`. Pure non-predictive curve interpolation (`Temporal Resampler` with `Prediction Ratio = 0.0`, `extraFrames = false`) cuts this to `2.04 px` RMS (`~995 Hz` host output; `+3.50 ms` geometric lookback delay, `0.02%` overshoot, not new physical digitizer samples).
+- **Selected active profile (**[`presets/otd/E-recommended-chatter-plus-resample.json`](presets/otd/E-recommended-chatter-plus-resample.json)**):** Pairs **`Kuuube's CHATTER EXTERMINATOR SMOOTH`** (`Strength = 12`, PreTransform) strictly ahead of **`Temporal Resampler`** (`1000 Hz`, `Prediction Ratio = 0.0`, `Smoothing Latency = 0`, `Reverse EMA = 1.0`, `Maximize Frequency = false`), cutting stationary RMS jitter `3.5×` (`0.283 -> 0.081 px`) and `180 Hz` contour error `2.7×` (`5.51 -> 2.04 px`) with `0.00%` overshoot and `100.0%` micro-movement retention (`0.35 mm`). Zero-delay (`B`), bounded-leash smoothing (`C`), pure single-plugin resampling (`D`), and baseline (`A`) presets are also provided under [`presets/otd/`](presets/otd/), verified via [`scripts/host/bench.ts`](scripts/host/bench.ts).
+
+---
+
 ## Agent personalities
 
 This project was operated through custom personas written by the owner—intentional, eccentric, fictional identities layered over stock language models ([`docs/personalities.md`](docs/personalities.md)):
@@ -284,15 +297,17 @@ This project was operated through custom personas written by the owner—intenti
 | [`docs/orchestration.md`](docs/orchestration.md) | Multi-agent architecture, specification lanes, verified model participation table |
 | [`docs/personalities.md`](docs/personalities.md) | Ollie, Olivia, and Nyx: creative registers vs. underlying models and safeguards |
 | [`docs/limitations.md`](docs/limitations.md) | Open questions (`A1`–`A10`), preserved corrections (`B1`–`B14`), explicit non-claims |
+| [`docs/hostOptimization.md`](docs/hostOptimization.md) | Phase II OTD `0.6.8.1` plugin survey, osu!lazer pipeline & compliance audit, `A–E` benchmarks, rollback |
 | [`docs/publication.md`](docs/publication.md) | Privacy/Git history audit, licensing options, retired labels, safety disclaimer |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Archive contribution rules and non-destructive verification commands |
 
 ```text
 specs/          governance, decisions (XD-01..09), hypotheses, questions, dossiers, XHW-01
-scripts/        acquisition, static analysis, build/patch (rc/ RETIRED), verification, recovery
+scripts/        acquisition, static analysis, build/patch (rc/ RETIRED), verification, recovery, host/
+presets/otd/    reproducible A-E OpenTabletDriver 0.6.8.1 presets (16:9 area preserved)
 apps/louise/    Louise Tablet Control GUI (165 mock tests; never validated on RC hardware)
 artifacts/      manifests (XA-*), captures, journals (blobs/ & builds/*.bin excluded by .gitignore)
-docs/           consolidated engineering archive reports and publication notes
+docs/           consolidated engineering archive reports, publication notes, and host optimization
 ```
 
 *(Note: historical `specs/results/` dossiers cite `.scratch/fw/work/` listings and dumps that are gitignored and absent in a fresh clone; public docs cite firmware addresses, commit hashes, and tracked manifests instead.)*
