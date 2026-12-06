@@ -8,6 +8,7 @@
 import type { Patch } from "./patch";
 import { diagnosticCounter } from "../patches/diagnosticCounter";
 import { headervalidate } from "../patches/headervalidate";
+import { emitter } from "../patches/emitter/emitter";
 
 export const PATCHES: Patch[] = [
 	{
@@ -19,6 +20,7 @@ export const PATCHES: Patch[] = [
 	},
 	diagnosticCounter,
 	headervalidate,
+	emitter,
 ];
 
 export function getPatch(id: string): Patch {

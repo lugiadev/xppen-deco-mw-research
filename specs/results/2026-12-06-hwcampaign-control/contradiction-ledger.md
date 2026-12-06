@@ -1955,3 +1955,50 @@ never examined whether the declared region was owned. **The check let the defect
 
 Build E is otherwise clean: 46 changed bytes, 11 branches verified by Capstone *and* a second decoder in the
 test, seven checks pass, no overlap with Build A. **Its machine code is sound; its placement is not.**
+
+## CL-113 — SOF was live in stock all along · **resolved, and it changes what "drift-free" means**
+
+The stock firmware already enables Start-Of-Frame interrupts. Verified at `0x08006370`–`0x0800637A`:
+
+```
+LDR  R1,=0x80000800
+LDR  R2,=0x3C3818
+STR  R1,[R0,#0x18]      ; GINTMSK = 0x80000800
+LDR  R1,[R0,#0x18]
+ORRS R1,R2
+STR  R1,[R0,#0x18]      ; GINTMSK = 0x803C3818   -> bit 3 (SOFM) = 1
+```
+
+**Bit 3 of `0x803C3818` is set.** The OTG controller raises IRQ 67 once per 1 ms host frame, and
+`sub_80052A4` tests and clears that bit at `0x080054FE`/`0x0800550E`.
+
+**Consequence: a drift-free 1 kHz timebase never needed a second oscillator.** The host's own frame clock was
+available to the firmware the whole time. Every earlier discussion of "clock drift is an engineering problem"
+was solving a problem that did not exist — SOF *is* the host clock.
+
+## CL-114 — First build that actually changes report cadence
+
+`emitter-14469b923df1.bin`, sha256 `14469b923df1e87d7a1fd94dd8149d1df7769b7af46d24e20ba871e03b6e29fb`,
+131,072 bytes, CRC `0xA0D2`, **413 changed bytes all declared**, **144 Capstone checks, 0 failures**.
+
+| | |
+|---|---|
+| Selector | `0x200046E0` u8: **0 native · 1 250 Hz · 2 500 Hz · 3 1000 Hz** |
+| Divider | `period = 1 << (3 − mode)` → 4 / 2 / 1 |
+| Mechanism | a skipped frame returns 0 and the host's IN is **NAKed** — the NAK *is* the divider |
+| Hook | `0x08009FA0`, the only `BL sub_8006B40` in the image, becomes `BL emitter` |
+| SOF hook | `0x080050EA` becomes `BL sof_tick`; **the whole stock handler stays byte-identical** |
+| Caves | `0x0800F600` (110 B) and `0x0800F700` (300 B), Keystone-assembled from `emitter.s` and `sof.s` |
+| Report bytes | **0–9 never altered** — only which frame is presented, and when |
+
+**This is the first build that changes emission rate rather than adding instrumentation.** 250/500/1000 Hz are
+reachable, and the mechanism is measured rather than asserted — a NAK is a protocol-level observable.
+
+### Stale handling, and a named deviation
+
+Beyond **64 ticks (64 ms ≈ 13 missed panel frames)** the cached report is emitted with **byte 1 bit 0 cleared** —
+contact off, position untouched. That prevents a frozen in-range cursor.
+
+**Deviation, stated rather than hidden:** the brief asked for the `0xC0`/`0xF2` idle codes, but neither has a
+measured byte pattern in the captures (`0xF2` absent entirely, `0xC0` once in 9,677). **No idle frame was
+synthesised**, because inventing one would be fabricating a protocol message.

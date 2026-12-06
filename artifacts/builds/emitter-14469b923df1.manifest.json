@@ -1,0 +1,2585 @@
+{
+  "schema": "xpd/build-manifest/1",
+  "patch": {
+    "id": "emitter",
+    "title": "emitter — Track A: cached report re-emission on the 1 ms SOF grid, 4/2/1 divider selected by a RAM word",
+    "description": "Two free-flash caves plus two branch sites. `sof_tick` (0x0800F600) counts USB SOF frames at 1 kHz and pulses the EP 0x83 class slot; `emitter` (0x0800F700) caches the last complete 12-byte report at 0x200046EC, stamps it with the SOF tick, and re-presents it on a 4/2/1 tick divider while it is younger than 64 ticks, after which the cached report is emitted with byte 1 bit 0 cleared (the hover class) instead. Selector 0x200046E0: 0 native | 1 250 Hz | 2 500 Hz | 3 1000 Hz. Bytes 0..11 of every emitted report are stock's own: the rings are popped into 0x200015D4 in stock's order and sent through stock's `sub_800A140`.",
+    "ops": [
+      {
+        "addr": "0x080050ea",
+        "bytes": "0a f0 89 fa",
+        "note": "IRQ67 entry: B.W sub_80052A4 becomes BL sof_tick, which ticks on a pending SOF and then enters the handler"
+      },
+      {
+        "addr": "0x0800f600",
+        "bytes": "70 b5 04 46 44 f2 e0 65 c2 f2 00 05 ea 69 44 f2 58 43 c3 f2 50 13 9a 42 08 d0 00 22 2a 60 6a 60 aa 60 ea 60 2a 61 6a 61 aa 61 eb 61 40 f2 28 60 c2 f2 00 00 00 68 00 28 14 d0 c0 68 40 69 10 f0 08 0f 0f d0 6a 88 01 32 6a 80 2a 78 00 2a 09 d0 40 f2 88 52 c2 f2 00 02 12 78 00 2a 02 d1 20 46 fa f7 94 fc 20 46 bd e8 70 40 f5 f7 1b be",
+        "note": "sof_tick: magic-guard the state block, tick on every SOF, arm EP 0x83 when idle, then call the stock callback"
+      },
+      {
+        "addr": "0x0800f700",
+        "bytes": "2d e9 f0 41 06 46 44 f2 e0 65 c2 f2 00 05 28 78 00 28 00 f0 0b 80 03 28 40 f2 02 80 03 20 28 70 03 23 1b 1a 01 27 9f 40 00 f0 09 b8 30 46 f7 f7 07 fa 40 b3 00 f0 46 f8 01 20 00 f0 24 b8 00 f0 24 f8 6a 88 ab 88 d2 1a ba 42 c0 f0 1b 80 6a 88 aa 80 a8 79 00 28 00 f0 15 80 6a 88 2b 89 d2 1a 40 2a 00 f2 04 80 00 f0 45 f8 00 f0 02 b8 00 f0 51 f8 41 f2 d4 50 c2 f2 00 00 0d 21 fa f7 e0 fc 00 f0 01 b8 00 20 bd e8 f0 81 10 b5 40 f2 38 00 c2 f2 00 00 41 f2 d4 51 c2 f2 00 01 f8 f7 f2 ff 10 b1 00 f0 0f f8 00 bd 40 f2 24 00 c2 f2 00 00 41 f2 d4 51 c2 f2 00 01 f8 f7 e4 ff 08 b1 00 f0 01 f8 00 bd 10 b5 41 f2 d4 51 c2 f2 00 01 44 f2 ec 62 c2 f2 00 02 0b 68 13 60 4b 68 53 60 8b 68 93 60 44 f2 e0 60 c2 f2 00 00 41 88 01 81 01 21 81 71 10 bd 10 b5 44 f2 ec 61 c2 f2 00 01 41 f2 d4 52 c2 f2 00 02 0b 68 13 60 4b 68 53 60 8b 68 93 60 10 bd 10 b5 ff f7 ed ff 41 f2 d4 52 c2 f2 00 02 53 78 23 f0 01 03 53 70 00 bd",
+        "note": "emitter: stock gate in mode 0; cache, divider, stale bound and stock transmit in modes 1..3"
+      },
+      {
+        "addr": "0x08009fa0",
+        "bytes": "05 f0 ae fb",
+        "note": "sub_8009F8C: BL sub_8006B40 becomes BL emitter, the only call site of the gate in the image"
+      }
+    ]
+  },
+  "input": {
+    "path": "artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin",
+    "sha256": "f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850",
+    "size": 131072,
+    "crc16ccitt": "0xd425"
+  },
+  "output": {
+    "path": "artifacts/builds/emitter-14469b923df1.bin",
+    "sha256": "14469b923df1e87d7a1fd94dd8149d1df7769b7af46d24e20ba871e03b6e29fb",
+    "size": 131072,
+    "crc16ccitt": "0xa0d2",
+    "byteIdenticalToStock": false
+  },
+  "byteDiff": [
+    {
+      "address": "0x080050ea",
+      "offset": 20714,
+      "before": "00",
+      "after": "0a"
+    },
+    {
+      "address": "0x080050ec",
+      "offset": 20716,
+      "before": "db",
+      "after": "89"
+    },
+    {
+      "address": "0x080050ed",
+      "offset": 20717,
+      "before": "b8",
+      "after": "fa"
+    },
+    {
+      "address": "0x08009fa0",
+      "offset": 40864,
+      "before": "fc",
+      "after": "05"
+    },
+    {
+      "address": "0x08009fa1",
+      "offset": 40865,
+      "before": "f7",
+      "after": "f0"
+    },
+    {
+      "address": "0x08009fa2",
+      "offset": 40866,
+      "before": "ce",
+      "after": "ae"
+    },
+    {
+      "address": "0x08009fa3",
+      "offset": 40867,
+      "before": "fd",
+      "after": "fb"
+    },
+    {
+      "address": "0x0800f600",
+      "offset": 62976,
+      "before": "ff",
+      "after": "70"
+    },
+    {
+      "address": "0x0800f601",
+      "offset": 62977,
+      "before": "ff",
+      "after": "b5"
+    },
+    {
+      "address": "0x0800f602",
+      "offset": 62978,
+      "before": "ff",
+      "after": "04"
+    },
+    {
+      "address": "0x0800f603",
+      "offset": 62979,
+      "before": "ff",
+      "after": "46"
+    },
+    {
+      "address": "0x0800f604",
+      "offset": 62980,
+      "before": "ff",
+      "after": "44"
+    },
+    {
+      "address": "0x0800f605",
+      "offset": 62981,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f606",
+      "offset": 62982,
+      "before": "ff",
+      "after": "e0"
+    },
+    {
+      "address": "0x0800f607",
+      "offset": 62983,
+      "before": "ff",
+      "after": "65"
+    },
+    {
+      "address": "0x0800f608",
+      "offset": 62984,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f609",
+      "offset": 62985,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f60a",
+      "offset": 62986,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f60b",
+      "offset": 62987,
+      "before": "ff",
+      "after": "05"
+    },
+    {
+      "address": "0x0800f60c",
+      "offset": 62988,
+      "before": "ff",
+      "after": "ea"
+    },
+    {
+      "address": "0x0800f60d",
+      "offset": 62989,
+      "before": "ff",
+      "after": "69"
+    },
+    {
+      "address": "0x0800f60e",
+      "offset": 62990,
+      "before": "ff",
+      "after": "44"
+    },
+    {
+      "address": "0x0800f60f",
+      "offset": 62991,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f610",
+      "offset": 62992,
+      "before": "ff",
+      "after": "58"
+    },
+    {
+      "address": "0x0800f611",
+      "offset": 62993,
+      "before": "ff",
+      "after": "43"
+    },
+    {
+      "address": "0x0800f612",
+      "offset": 62994,
+      "before": "ff",
+      "after": "c3"
+    },
+    {
+      "address": "0x0800f613",
+      "offset": 62995,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f614",
+      "offset": 62996,
+      "before": "ff",
+      "after": "50"
+    },
+    {
+      "address": "0x0800f615",
+      "offset": 62997,
+      "before": "ff",
+      "after": "13"
+    },
+    {
+      "address": "0x0800f616",
+      "offset": 62998,
+      "before": "ff",
+      "after": "9a"
+    },
+    {
+      "address": "0x0800f617",
+      "offset": 62999,
+      "before": "ff",
+      "after": "42"
+    },
+    {
+      "address": "0x0800f618",
+      "offset": 63000,
+      "before": "ff",
+      "after": "08"
+    },
+    {
+      "address": "0x0800f619",
+      "offset": 63001,
+      "before": "ff",
+      "after": "d0"
+    },
+    {
+      "address": "0x0800f61a",
+      "offset": 63002,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f61b",
+      "offset": 63003,
+      "before": "ff",
+      "after": "22"
+    },
+    {
+      "address": "0x0800f61c",
+      "offset": 63004,
+      "before": "ff",
+      "after": "2a"
+    },
+    {
+      "address": "0x0800f61d",
+      "offset": 63005,
+      "before": "ff",
+      "after": "60"
+    },
+    {
+      "address": "0x0800f61e",
+      "offset": 63006,
+      "before": "ff",
+      "after": "6a"
+    },
+    {
+      "address": "0x0800f61f",
+      "offset": 63007,
+      "before": "ff",
+      "after": "60"
+    },
+    {
+      "address": "0x0800f620",
+      "offset": 63008,
+      "before": "ff",
+      "after": "aa"
+    },
+    {
+      "address": "0x0800f621",
+      "offset": 63009,
+      "before": "ff",
+      "after": "60"
+    },
+    {
+      "address": "0x0800f622",
+      "offset": 63010,
+      "before": "ff",
+      "after": "ea"
+    },
+    {
+      "address": "0x0800f623",
+      "offset": 63011,
+      "before": "ff",
+      "after": "60"
+    },
+    {
+      "address": "0x0800f624",
+      "offset": 63012,
+      "before": "ff",
+      "after": "2a"
+    },
+    {
+      "address": "0x0800f625",
+      "offset": 63013,
+      "before": "ff",
+      "after": "61"
+    },
+    {
+      "address": "0x0800f626",
+      "offset": 63014,
+      "before": "ff",
+      "after": "6a"
+    },
+    {
+      "address": "0x0800f627",
+      "offset": 63015,
+      "before": "ff",
+      "after": "61"
+    },
+    {
+      "address": "0x0800f628",
+      "offset": 63016,
+      "before": "ff",
+      "after": "aa"
+    },
+    {
+      "address": "0x0800f629",
+      "offset": 63017,
+      "before": "ff",
+      "after": "61"
+    },
+    {
+      "address": "0x0800f62a",
+      "offset": 63018,
+      "before": "ff",
+      "after": "eb"
+    },
+    {
+      "address": "0x0800f62b",
+      "offset": 63019,
+      "before": "ff",
+      "after": "61"
+    },
+    {
+      "address": "0x0800f62c",
+      "offset": 63020,
+      "before": "ff",
+      "after": "40"
+    },
+    {
+      "address": "0x0800f62d",
+      "offset": 63021,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f62e",
+      "offset": 63022,
+      "before": "ff",
+      "after": "28"
+    },
+    {
+      "address": "0x0800f62f",
+      "offset": 63023,
+      "before": "ff",
+      "after": "60"
+    },
+    {
+      "address": "0x0800f630",
+      "offset": 63024,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f631",
+      "offset": 63025,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f632",
+      "offset": 63026,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f633",
+      "offset": 63027,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f634",
+      "offset": 63028,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f635",
+      "offset": 63029,
+      "before": "ff",
+      "after": "68"
+    },
+    {
+      "address": "0x0800f636",
+      "offset": 63030,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f637",
+      "offset": 63031,
+      "before": "ff",
+      "after": "28"
+    },
+    {
+      "address": "0x0800f638",
+      "offset": 63032,
+      "before": "ff",
+      "after": "14"
+    },
+    {
+      "address": "0x0800f639",
+      "offset": 63033,
+      "before": "ff",
+      "after": "d0"
+    },
+    {
+      "address": "0x0800f63a",
+      "offset": 63034,
+      "before": "ff",
+      "after": "c0"
+    },
+    {
+      "address": "0x0800f63b",
+      "offset": 63035,
+      "before": "ff",
+      "after": "68"
+    },
+    {
+      "address": "0x0800f63c",
+      "offset": 63036,
+      "before": "ff",
+      "after": "40"
+    },
+    {
+      "address": "0x0800f63d",
+      "offset": 63037,
+      "before": "ff",
+      "after": "69"
+    },
+    {
+      "address": "0x0800f63e",
+      "offset": 63038,
+      "before": "ff",
+      "after": "10"
+    },
+    {
+      "address": "0x0800f63f",
+      "offset": 63039,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f640",
+      "offset": 63040,
+      "before": "ff",
+      "after": "08"
+    },
+    {
+      "address": "0x0800f641",
+      "offset": 63041,
+      "before": "ff",
+      "after": "0f"
+    },
+    {
+      "address": "0x0800f642",
+      "offset": 63042,
+      "before": "ff",
+      "after": "0f"
+    },
+    {
+      "address": "0x0800f643",
+      "offset": 63043,
+      "before": "ff",
+      "after": "d0"
+    },
+    {
+      "address": "0x0800f644",
+      "offset": 63044,
+      "before": "ff",
+      "after": "6a"
+    },
+    {
+      "address": "0x0800f645",
+      "offset": 63045,
+      "before": "ff",
+      "after": "88"
+    },
+    {
+      "address": "0x0800f646",
+      "offset": 63046,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800f647",
+      "offset": 63047,
+      "before": "ff",
+      "after": "32"
+    },
+    {
+      "address": "0x0800f648",
+      "offset": 63048,
+      "before": "ff",
+      "after": "6a"
+    },
+    {
+      "address": "0x0800f649",
+      "offset": 63049,
+      "before": "ff",
+      "after": "80"
+    },
+    {
+      "address": "0x0800f64a",
+      "offset": 63050,
+      "before": "ff",
+      "after": "2a"
+    },
+    {
+      "address": "0x0800f64b",
+      "offset": 63051,
+      "before": "ff",
+      "after": "78"
+    },
+    {
+      "address": "0x0800f64c",
+      "offset": 63052,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f64d",
+      "offset": 63053,
+      "before": "ff",
+      "after": "2a"
+    },
+    {
+      "address": "0x0800f64e",
+      "offset": 63054,
+      "before": "ff",
+      "after": "09"
+    },
+    {
+      "address": "0x0800f64f",
+      "offset": 63055,
+      "before": "ff",
+      "after": "d0"
+    },
+    {
+      "address": "0x0800f650",
+      "offset": 63056,
+      "before": "ff",
+      "after": "40"
+    },
+    {
+      "address": "0x0800f651",
+      "offset": 63057,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f652",
+      "offset": 63058,
+      "before": "ff",
+      "after": "88"
+    },
+    {
+      "address": "0x0800f653",
+      "offset": 63059,
+      "before": "ff",
+      "after": "52"
+    },
+    {
+      "address": "0x0800f654",
+      "offset": 63060,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f655",
+      "offset": 63061,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f656",
+      "offset": 63062,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f657",
+      "offset": 63063,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800f658",
+      "offset": 63064,
+      "before": "ff",
+      "after": "12"
+    },
+    {
+      "address": "0x0800f659",
+      "offset": 63065,
+      "before": "ff",
+      "after": "78"
+    },
+    {
+      "address": "0x0800f65a",
+      "offset": 63066,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f65b",
+      "offset": 63067,
+      "before": "ff",
+      "after": "2a"
+    },
+    {
+      "address": "0x0800f65c",
+      "offset": 63068,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800f65d",
+      "offset": 63069,
+      "before": "ff",
+      "after": "d1"
+    },
+    {
+      "address": "0x0800f65e",
+      "offset": 63070,
+      "before": "ff",
+      "after": "20"
+    },
+    {
+      "address": "0x0800f65f",
+      "offset": 63071,
+      "before": "ff",
+      "after": "46"
+    },
+    {
+      "address": "0x0800f660",
+      "offset": 63072,
+      "before": "ff",
+      "after": "fa"
+    },
+    {
+      "address": "0x0800f661",
+      "offset": 63073,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800f662",
+      "offset": 63074,
+      "before": "ff",
+      "after": "94"
+    },
+    {
+      "address": "0x0800f663",
+      "offset": 63075,
+      "before": "ff",
+      "after": "fc"
+    },
+    {
+      "address": "0x0800f664",
+      "offset": 63076,
+      "before": "ff",
+      "after": "20"
+    },
+    {
+      "address": "0x0800f665",
+      "offset": 63077,
+      "before": "ff",
+      "after": "46"
+    },
+    {
+      "address": "0x0800f666",
+      "offset": 63078,
+      "before": "ff",
+      "after": "bd"
+    },
+    {
+      "address": "0x0800f667",
+      "offset": 63079,
+      "before": "ff",
+      "after": "e8"
+    },
+    {
+      "address": "0x0800f668",
+      "offset": 63080,
+      "before": "ff",
+      "after": "70"
+    },
+    {
+      "address": "0x0800f669",
+      "offset": 63081,
+      "before": "ff",
+      "after": "40"
+    },
+    {
+      "address": "0x0800f66a",
+      "offset": 63082,
+      "before": "ff",
+      "after": "f5"
+    },
+    {
+      "address": "0x0800f66b",
+      "offset": 63083,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800f66c",
+      "offset": 63084,
+      "before": "ff",
+      "after": "1b"
+    },
+    {
+      "address": "0x0800f66d",
+      "offset": 63085,
+      "before": "ff",
+      "after": "be"
+    },
+    {
+      "address": "0x0800f700",
+      "offset": 63232,
+      "before": "ff",
+      "after": "2d"
+    },
+    {
+      "address": "0x0800f701",
+      "offset": 63233,
+      "before": "ff",
+      "after": "e9"
+    },
+    {
+      "address": "0x0800f702",
+      "offset": 63234,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f703",
+      "offset": 63235,
+      "before": "ff",
+      "after": "41"
+    },
+    {
+      "address": "0x0800f704",
+      "offset": 63236,
+      "before": "ff",
+      "after": "06"
+    },
+    {
+      "address": "0x0800f705",
+      "offset": 63237,
+      "before": "ff",
+      "after": "46"
+    },
+    {
+      "address": "0x0800f706",
+      "offset": 63238,
+      "before": "ff",
+      "after": "44"
+    },
+    {
+      "address": "0x0800f707",
+      "offset": 63239,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f708",
+      "offset": 63240,
+      "before": "ff",
+      "after": "e0"
+    },
+    {
+      "address": "0x0800f709",
+      "offset": 63241,
+      "before": "ff",
+      "after": "65"
+    },
+    {
+      "address": "0x0800f70a",
+      "offset": 63242,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f70b",
+      "offset": 63243,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f70c",
+      "offset": 63244,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f70d",
+      "offset": 63245,
+      "before": "ff",
+      "after": "05"
+    },
+    {
+      "address": "0x0800f70e",
+      "offset": 63246,
+      "before": "ff",
+      "after": "28"
+    },
+    {
+      "address": "0x0800f70f",
+      "offset": 63247,
+      "before": "ff",
+      "after": "78"
+    },
+    {
+      "address": "0x0800f710",
+      "offset": 63248,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f711",
+      "offset": 63249,
+      "before": "ff",
+      "after": "28"
+    },
+    {
+      "address": "0x0800f712",
+      "offset": 63250,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f713",
+      "offset": 63251,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f714",
+      "offset": 63252,
+      "before": "ff",
+      "after": "0b"
+    },
+    {
+      "address": "0x0800f715",
+      "offset": 63253,
+      "before": "ff",
+      "after": "80"
+    },
+    {
+      "address": "0x0800f716",
+      "offset": 63254,
+      "before": "ff",
+      "after": "03"
+    },
+    {
+      "address": "0x0800f717",
+      "offset": 63255,
+      "before": "ff",
+      "after": "28"
+    },
+    {
+      "address": "0x0800f718",
+      "offset": 63256,
+      "before": "ff",
+      "after": "40"
+    },
+    {
+      "address": "0x0800f719",
+      "offset": 63257,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f71a",
+      "offset": 63258,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800f71b",
+      "offset": 63259,
+      "before": "ff",
+      "after": "80"
+    },
+    {
+      "address": "0x0800f71c",
+      "offset": 63260,
+      "before": "ff",
+      "after": "03"
+    },
+    {
+      "address": "0x0800f71d",
+      "offset": 63261,
+      "before": "ff",
+      "after": "20"
+    },
+    {
+      "address": "0x0800f71e",
+      "offset": 63262,
+      "before": "ff",
+      "after": "28"
+    },
+    {
+      "address": "0x0800f71f",
+      "offset": 63263,
+      "before": "ff",
+      "after": "70"
+    },
+    {
+      "address": "0x0800f720",
+      "offset": 63264,
+      "before": "ff",
+      "after": "03"
+    },
+    {
+      "address": "0x0800f721",
+      "offset": 63265,
+      "before": "ff",
+      "after": "23"
+    },
+    {
+      "address": "0x0800f722",
+      "offset": 63266,
+      "before": "ff",
+      "after": "1b"
+    },
+    {
+      "address": "0x0800f723",
+      "offset": 63267,
+      "before": "ff",
+      "after": "1a"
+    },
+    {
+      "address": "0x0800f724",
+      "offset": 63268,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800f725",
+      "offset": 63269,
+      "before": "ff",
+      "after": "27"
+    },
+    {
+      "address": "0x0800f726",
+      "offset": 63270,
+      "before": "ff",
+      "after": "9f"
+    },
+    {
+      "address": "0x0800f727",
+      "offset": 63271,
+      "before": "ff",
+      "after": "40"
+    },
+    {
+      "address": "0x0800f728",
+      "offset": 63272,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f729",
+      "offset": 63273,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f72a",
+      "offset": 63274,
+      "before": "ff",
+      "after": "09"
+    },
+    {
+      "address": "0x0800f72b",
+      "offset": 63275,
+      "before": "ff",
+      "after": "b8"
+    },
+    {
+      "address": "0x0800f72c",
+      "offset": 63276,
+      "before": "ff",
+      "after": "30"
+    },
+    {
+      "address": "0x0800f72d",
+      "offset": 63277,
+      "before": "ff",
+      "after": "46"
+    },
+    {
+      "address": "0x0800f72e",
+      "offset": 63278,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800f72f",
+      "offset": 63279,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800f730",
+      "offset": 63280,
+      "before": "ff",
+      "after": "07"
+    },
+    {
+      "address": "0x0800f731",
+      "offset": 63281,
+      "before": "ff",
+      "after": "fa"
+    },
+    {
+      "address": "0x0800f732",
+      "offset": 63282,
+      "before": "ff",
+      "after": "40"
+    },
+    {
+      "address": "0x0800f733",
+      "offset": 63283,
+      "before": "ff",
+      "after": "b3"
+    },
+    {
+      "address": "0x0800f734",
+      "offset": 63284,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f735",
+      "offset": 63285,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f736",
+      "offset": 63286,
+      "before": "ff",
+      "after": "46"
+    },
+    {
+      "address": "0x0800f737",
+      "offset": 63287,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800f738",
+      "offset": 63288,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800f739",
+      "offset": 63289,
+      "before": "ff",
+      "after": "20"
+    },
+    {
+      "address": "0x0800f73a",
+      "offset": 63290,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f73b",
+      "offset": 63291,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f73c",
+      "offset": 63292,
+      "before": "ff",
+      "after": "24"
+    },
+    {
+      "address": "0x0800f73d",
+      "offset": 63293,
+      "before": "ff",
+      "after": "b8"
+    },
+    {
+      "address": "0x0800f73e",
+      "offset": 63294,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f73f",
+      "offset": 63295,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f740",
+      "offset": 63296,
+      "before": "ff",
+      "after": "24"
+    },
+    {
+      "address": "0x0800f741",
+      "offset": 63297,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800f742",
+      "offset": 63298,
+      "before": "ff",
+      "after": "6a"
+    },
+    {
+      "address": "0x0800f743",
+      "offset": 63299,
+      "before": "ff",
+      "after": "88"
+    },
+    {
+      "address": "0x0800f744",
+      "offset": 63300,
+      "before": "ff",
+      "after": "ab"
+    },
+    {
+      "address": "0x0800f745",
+      "offset": 63301,
+      "before": "ff",
+      "after": "88"
+    },
+    {
+      "address": "0x0800f746",
+      "offset": 63302,
+      "before": "ff",
+      "after": "d2"
+    },
+    {
+      "address": "0x0800f747",
+      "offset": 63303,
+      "before": "ff",
+      "after": "1a"
+    },
+    {
+      "address": "0x0800f748",
+      "offset": 63304,
+      "before": "ff",
+      "after": "ba"
+    },
+    {
+      "address": "0x0800f749",
+      "offset": 63305,
+      "before": "ff",
+      "after": "42"
+    },
+    {
+      "address": "0x0800f74a",
+      "offset": 63306,
+      "before": "ff",
+      "after": "c0"
+    },
+    {
+      "address": "0x0800f74b",
+      "offset": 63307,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f74c",
+      "offset": 63308,
+      "before": "ff",
+      "after": "1b"
+    },
+    {
+      "address": "0x0800f74d",
+      "offset": 63309,
+      "before": "ff",
+      "after": "80"
+    },
+    {
+      "address": "0x0800f74e",
+      "offset": 63310,
+      "before": "ff",
+      "after": "6a"
+    },
+    {
+      "address": "0x0800f74f",
+      "offset": 63311,
+      "before": "ff",
+      "after": "88"
+    },
+    {
+      "address": "0x0800f750",
+      "offset": 63312,
+      "before": "ff",
+      "after": "aa"
+    },
+    {
+      "address": "0x0800f751",
+      "offset": 63313,
+      "before": "ff",
+      "after": "80"
+    },
+    {
+      "address": "0x0800f752",
+      "offset": 63314,
+      "before": "ff",
+      "after": "a8"
+    },
+    {
+      "address": "0x0800f753",
+      "offset": 63315,
+      "before": "ff",
+      "after": "79"
+    },
+    {
+      "address": "0x0800f754",
+      "offset": 63316,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f755",
+      "offset": 63317,
+      "before": "ff",
+      "after": "28"
+    },
+    {
+      "address": "0x0800f756",
+      "offset": 63318,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f757",
+      "offset": 63319,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f758",
+      "offset": 63320,
+      "before": "ff",
+      "after": "15"
+    },
+    {
+      "address": "0x0800f759",
+      "offset": 63321,
+      "before": "ff",
+      "after": "80"
+    },
+    {
+      "address": "0x0800f75a",
+      "offset": 63322,
+      "before": "ff",
+      "after": "6a"
+    },
+    {
+      "address": "0x0800f75b",
+      "offset": 63323,
+      "before": "ff",
+      "after": "88"
+    },
+    {
+      "address": "0x0800f75c",
+      "offset": 63324,
+      "before": "ff",
+      "after": "2b"
+    },
+    {
+      "address": "0x0800f75d",
+      "offset": 63325,
+      "before": "ff",
+      "after": "89"
+    },
+    {
+      "address": "0x0800f75e",
+      "offset": 63326,
+      "before": "ff",
+      "after": "d2"
+    },
+    {
+      "address": "0x0800f75f",
+      "offset": 63327,
+      "before": "ff",
+      "after": "1a"
+    },
+    {
+      "address": "0x0800f760",
+      "offset": 63328,
+      "before": "ff",
+      "after": "40"
+    },
+    {
+      "address": "0x0800f761",
+      "offset": 63329,
+      "before": "ff",
+      "after": "2a"
+    },
+    {
+      "address": "0x0800f762",
+      "offset": 63330,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f763",
+      "offset": 63331,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f764",
+      "offset": 63332,
+      "before": "ff",
+      "after": "04"
+    },
+    {
+      "address": "0x0800f765",
+      "offset": 63333,
+      "before": "ff",
+      "after": "80"
+    },
+    {
+      "address": "0x0800f766",
+      "offset": 63334,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f767",
+      "offset": 63335,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f768",
+      "offset": 63336,
+      "before": "ff",
+      "after": "45"
+    },
+    {
+      "address": "0x0800f769",
+      "offset": 63337,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800f76a",
+      "offset": 63338,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f76b",
+      "offset": 63339,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f76c",
+      "offset": 63340,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800f76d",
+      "offset": 63341,
+      "before": "ff",
+      "after": "b8"
+    },
+    {
+      "address": "0x0800f76e",
+      "offset": 63342,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f76f",
+      "offset": 63343,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f770",
+      "offset": 63344,
+      "before": "ff",
+      "after": "51"
+    },
+    {
+      "address": "0x0800f771",
+      "offset": 63345,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800f772",
+      "offset": 63346,
+      "before": "ff",
+      "after": "41"
+    },
+    {
+      "address": "0x0800f773",
+      "offset": 63347,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f774",
+      "offset": 63348,
+      "before": "ff",
+      "after": "d4"
+    },
+    {
+      "address": "0x0800f775",
+      "offset": 63349,
+      "before": "ff",
+      "after": "50"
+    },
+    {
+      "address": "0x0800f776",
+      "offset": 63350,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f777",
+      "offset": 63351,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f778",
+      "offset": 63352,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f779",
+      "offset": 63353,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f77a",
+      "offset": 63354,
+      "before": "ff",
+      "after": "0d"
+    },
+    {
+      "address": "0x0800f77b",
+      "offset": 63355,
+      "before": "ff",
+      "after": "21"
+    },
+    {
+      "address": "0x0800f77c",
+      "offset": 63356,
+      "before": "ff",
+      "after": "fa"
+    },
+    {
+      "address": "0x0800f77d",
+      "offset": 63357,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800f77e",
+      "offset": 63358,
+      "before": "ff",
+      "after": "e0"
+    },
+    {
+      "address": "0x0800f77f",
+      "offset": 63359,
+      "before": "ff",
+      "after": "fc"
+    },
+    {
+      "address": "0x0800f780",
+      "offset": 63360,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f781",
+      "offset": 63361,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f782",
+      "offset": 63362,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800f783",
+      "offset": 63363,
+      "before": "ff",
+      "after": "b8"
+    },
+    {
+      "address": "0x0800f784",
+      "offset": 63364,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f785",
+      "offset": 63365,
+      "before": "ff",
+      "after": "20"
+    },
+    {
+      "address": "0x0800f786",
+      "offset": 63366,
+      "before": "ff",
+      "after": "bd"
+    },
+    {
+      "address": "0x0800f787",
+      "offset": 63367,
+      "before": "ff",
+      "after": "e8"
+    },
+    {
+      "address": "0x0800f788",
+      "offset": 63368,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f789",
+      "offset": 63369,
+      "before": "ff",
+      "after": "81"
+    },
+    {
+      "address": "0x0800f78a",
+      "offset": 63370,
+      "before": "ff",
+      "after": "10"
+    },
+    {
+      "address": "0x0800f78b",
+      "offset": 63371,
+      "before": "ff",
+      "after": "b5"
+    },
+    {
+      "address": "0x0800f78c",
+      "offset": 63372,
+      "before": "ff",
+      "after": "40"
+    },
+    {
+      "address": "0x0800f78d",
+      "offset": 63373,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f78e",
+      "offset": 63374,
+      "before": "ff",
+      "after": "38"
+    },
+    {
+      "address": "0x0800f78f",
+      "offset": 63375,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f790",
+      "offset": 63376,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f791",
+      "offset": 63377,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f792",
+      "offset": 63378,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f793",
+      "offset": 63379,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f794",
+      "offset": 63380,
+      "before": "ff",
+      "after": "41"
+    },
+    {
+      "address": "0x0800f795",
+      "offset": 63381,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f796",
+      "offset": 63382,
+      "before": "ff",
+      "after": "d4"
+    },
+    {
+      "address": "0x0800f797",
+      "offset": 63383,
+      "before": "ff",
+      "after": "51"
+    },
+    {
+      "address": "0x0800f798",
+      "offset": 63384,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f799",
+      "offset": 63385,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f79a",
+      "offset": 63386,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f79b",
+      "offset": 63387,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800f79c",
+      "offset": 63388,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800f79d",
+      "offset": 63389,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800f79e",
+      "offset": 63390,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7a0",
+      "offset": 63392,
+      "before": "ff",
+      "after": "10"
+    },
+    {
+      "address": "0x0800f7a1",
+      "offset": 63393,
+      "before": "ff",
+      "after": "b1"
+    },
+    {
+      "address": "0x0800f7a2",
+      "offset": 63394,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7a3",
+      "offset": 63395,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f7a4",
+      "offset": 63396,
+      "before": "ff",
+      "after": "0f"
+    },
+    {
+      "address": "0x0800f7a5",
+      "offset": 63397,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800f7a6",
+      "offset": 63398,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7a7",
+      "offset": 63399,
+      "before": "ff",
+      "after": "bd"
+    },
+    {
+      "address": "0x0800f7a8",
+      "offset": 63400,
+      "before": "ff",
+      "after": "40"
+    },
+    {
+      "address": "0x0800f7a9",
+      "offset": 63401,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7aa",
+      "offset": 63402,
+      "before": "ff",
+      "after": "24"
+    },
+    {
+      "address": "0x0800f7ab",
+      "offset": 63403,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7ac",
+      "offset": 63404,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f7ad",
+      "offset": 63405,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7ae",
+      "offset": 63406,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7af",
+      "offset": 63407,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7b0",
+      "offset": 63408,
+      "before": "ff",
+      "after": "41"
+    },
+    {
+      "address": "0x0800f7b1",
+      "offset": 63409,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7b2",
+      "offset": 63410,
+      "before": "ff",
+      "after": "d4"
+    },
+    {
+      "address": "0x0800f7b3",
+      "offset": 63411,
+      "before": "ff",
+      "after": "51"
+    },
+    {
+      "address": "0x0800f7b4",
+      "offset": 63412,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f7b5",
+      "offset": 63413,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7b6",
+      "offset": 63414,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7b7",
+      "offset": 63415,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800f7b8",
+      "offset": 63416,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800f7b9",
+      "offset": 63417,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800f7ba",
+      "offset": 63418,
+      "before": "ff",
+      "after": "e4"
+    },
+    {
+      "address": "0x0800f7bc",
+      "offset": 63420,
+      "before": "ff",
+      "after": "08"
+    },
+    {
+      "address": "0x0800f7bd",
+      "offset": 63421,
+      "before": "ff",
+      "after": "b1"
+    },
+    {
+      "address": "0x0800f7be",
+      "offset": 63422,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7bf",
+      "offset": 63423,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f7c0",
+      "offset": 63424,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800f7c1",
+      "offset": 63425,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800f7c2",
+      "offset": 63426,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7c3",
+      "offset": 63427,
+      "before": "ff",
+      "after": "bd"
+    },
+    {
+      "address": "0x0800f7c4",
+      "offset": 63428,
+      "before": "ff",
+      "after": "10"
+    },
+    {
+      "address": "0x0800f7c5",
+      "offset": 63429,
+      "before": "ff",
+      "after": "b5"
+    },
+    {
+      "address": "0x0800f7c6",
+      "offset": 63430,
+      "before": "ff",
+      "after": "41"
+    },
+    {
+      "address": "0x0800f7c7",
+      "offset": 63431,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7c8",
+      "offset": 63432,
+      "before": "ff",
+      "after": "d4"
+    },
+    {
+      "address": "0x0800f7c9",
+      "offset": 63433,
+      "before": "ff",
+      "after": "51"
+    },
+    {
+      "address": "0x0800f7ca",
+      "offset": 63434,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f7cb",
+      "offset": 63435,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7cc",
+      "offset": 63436,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7cd",
+      "offset": 63437,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800f7ce",
+      "offset": 63438,
+      "before": "ff",
+      "after": "44"
+    },
+    {
+      "address": "0x0800f7cf",
+      "offset": 63439,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7d0",
+      "offset": 63440,
+      "before": "ff",
+      "after": "ec"
+    },
+    {
+      "address": "0x0800f7d1",
+      "offset": 63441,
+      "before": "ff",
+      "after": "62"
+    },
+    {
+      "address": "0x0800f7d2",
+      "offset": 63442,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f7d3",
+      "offset": 63443,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7d4",
+      "offset": 63444,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7d5",
+      "offset": 63445,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800f7d6",
+      "offset": 63446,
+      "before": "ff",
+      "after": "0b"
+    },
+    {
+      "address": "0x0800f7d7",
+      "offset": 63447,
+      "before": "ff",
+      "after": "68"
+    },
+    {
+      "address": "0x0800f7d8",
+      "offset": 63448,
+      "before": "ff",
+      "after": "13"
+    },
+    {
+      "address": "0x0800f7d9",
+      "offset": 63449,
+      "before": "ff",
+      "after": "60"
+    },
+    {
+      "address": "0x0800f7da",
+      "offset": 63450,
+      "before": "ff",
+      "after": "4b"
+    },
+    {
+      "address": "0x0800f7db",
+      "offset": 63451,
+      "before": "ff",
+      "after": "68"
+    },
+    {
+      "address": "0x0800f7dc",
+      "offset": 63452,
+      "before": "ff",
+      "after": "53"
+    },
+    {
+      "address": "0x0800f7dd",
+      "offset": 63453,
+      "before": "ff",
+      "after": "60"
+    },
+    {
+      "address": "0x0800f7de",
+      "offset": 63454,
+      "before": "ff",
+      "after": "8b"
+    },
+    {
+      "address": "0x0800f7df",
+      "offset": 63455,
+      "before": "ff",
+      "after": "68"
+    },
+    {
+      "address": "0x0800f7e0",
+      "offset": 63456,
+      "before": "ff",
+      "after": "93"
+    },
+    {
+      "address": "0x0800f7e1",
+      "offset": 63457,
+      "before": "ff",
+      "after": "60"
+    },
+    {
+      "address": "0x0800f7e2",
+      "offset": 63458,
+      "before": "ff",
+      "after": "44"
+    },
+    {
+      "address": "0x0800f7e3",
+      "offset": 63459,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7e4",
+      "offset": 63460,
+      "before": "ff",
+      "after": "e0"
+    },
+    {
+      "address": "0x0800f7e5",
+      "offset": 63461,
+      "before": "ff",
+      "after": "60"
+    },
+    {
+      "address": "0x0800f7e6",
+      "offset": 63462,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f7e7",
+      "offset": 63463,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7e8",
+      "offset": 63464,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7e9",
+      "offset": 63465,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7ea",
+      "offset": 63466,
+      "before": "ff",
+      "after": "41"
+    },
+    {
+      "address": "0x0800f7eb",
+      "offset": 63467,
+      "before": "ff",
+      "after": "88"
+    },
+    {
+      "address": "0x0800f7ec",
+      "offset": 63468,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800f7ed",
+      "offset": 63469,
+      "before": "ff",
+      "after": "81"
+    },
+    {
+      "address": "0x0800f7ee",
+      "offset": 63470,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800f7ef",
+      "offset": 63471,
+      "before": "ff",
+      "after": "21"
+    },
+    {
+      "address": "0x0800f7f0",
+      "offset": 63472,
+      "before": "ff",
+      "after": "81"
+    },
+    {
+      "address": "0x0800f7f1",
+      "offset": 63473,
+      "before": "ff",
+      "after": "71"
+    },
+    {
+      "address": "0x0800f7f2",
+      "offset": 63474,
+      "before": "ff",
+      "after": "10"
+    },
+    {
+      "address": "0x0800f7f3",
+      "offset": 63475,
+      "before": "ff",
+      "after": "bd"
+    },
+    {
+      "address": "0x0800f7f4",
+      "offset": 63476,
+      "before": "ff",
+      "after": "10"
+    },
+    {
+      "address": "0x0800f7f5",
+      "offset": 63477,
+      "before": "ff",
+      "after": "b5"
+    },
+    {
+      "address": "0x0800f7f6",
+      "offset": 63478,
+      "before": "ff",
+      "after": "44"
+    },
+    {
+      "address": "0x0800f7f7",
+      "offset": 63479,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7f8",
+      "offset": 63480,
+      "before": "ff",
+      "after": "ec"
+    },
+    {
+      "address": "0x0800f7f9",
+      "offset": 63481,
+      "before": "ff",
+      "after": "61"
+    },
+    {
+      "address": "0x0800f7fa",
+      "offset": 63482,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f7fb",
+      "offset": 63483,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f7fc",
+      "offset": 63484,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f7fd",
+      "offset": 63485,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800f7fe",
+      "offset": 63486,
+      "before": "ff",
+      "after": "41"
+    },
+    {
+      "address": "0x0800f7ff",
+      "offset": 63487,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f800",
+      "offset": 63488,
+      "before": "ff",
+      "after": "d4"
+    },
+    {
+      "address": "0x0800f801",
+      "offset": 63489,
+      "before": "ff",
+      "after": "52"
+    },
+    {
+      "address": "0x0800f802",
+      "offset": 63490,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f803",
+      "offset": 63491,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f804",
+      "offset": 63492,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f805",
+      "offset": 63493,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800f806",
+      "offset": 63494,
+      "before": "ff",
+      "after": "0b"
+    },
+    {
+      "address": "0x0800f807",
+      "offset": 63495,
+      "before": "ff",
+      "after": "68"
+    },
+    {
+      "address": "0x0800f808",
+      "offset": 63496,
+      "before": "ff",
+      "after": "13"
+    },
+    {
+      "address": "0x0800f809",
+      "offset": 63497,
+      "before": "ff",
+      "after": "60"
+    },
+    {
+      "address": "0x0800f80a",
+      "offset": 63498,
+      "before": "ff",
+      "after": "4b"
+    },
+    {
+      "address": "0x0800f80b",
+      "offset": 63499,
+      "before": "ff",
+      "after": "68"
+    },
+    {
+      "address": "0x0800f80c",
+      "offset": 63500,
+      "before": "ff",
+      "after": "53"
+    },
+    {
+      "address": "0x0800f80d",
+      "offset": 63501,
+      "before": "ff",
+      "after": "60"
+    },
+    {
+      "address": "0x0800f80e",
+      "offset": 63502,
+      "before": "ff",
+      "after": "8b"
+    },
+    {
+      "address": "0x0800f80f",
+      "offset": 63503,
+      "before": "ff",
+      "after": "68"
+    },
+    {
+      "address": "0x0800f810",
+      "offset": 63504,
+      "before": "ff",
+      "after": "93"
+    },
+    {
+      "address": "0x0800f811",
+      "offset": 63505,
+      "before": "ff",
+      "after": "60"
+    },
+    {
+      "address": "0x0800f812",
+      "offset": 63506,
+      "before": "ff",
+      "after": "10"
+    },
+    {
+      "address": "0x0800f813",
+      "offset": 63507,
+      "before": "ff",
+      "after": "bd"
+    },
+    {
+      "address": "0x0800f814",
+      "offset": 63508,
+      "before": "ff",
+      "after": "10"
+    },
+    {
+      "address": "0x0800f815",
+      "offset": 63509,
+      "before": "ff",
+      "after": "b5"
+    },
+    {
+      "address": "0x0800f817",
+      "offset": 63511,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800f818",
+      "offset": 63512,
+      "before": "ff",
+      "after": "ed"
+    },
+    {
+      "address": "0x0800f81a",
+      "offset": 63514,
+      "before": "ff",
+      "after": "41"
+    },
+    {
+      "address": "0x0800f81b",
+      "offset": 63515,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f81c",
+      "offset": 63516,
+      "before": "ff",
+      "after": "d4"
+    },
+    {
+      "address": "0x0800f81d",
+      "offset": 63517,
+      "before": "ff",
+      "after": "52"
+    },
+    {
+      "address": "0x0800f81e",
+      "offset": 63518,
+      "before": "ff",
+      "after": "c2"
+    },
+    {
+      "address": "0x0800f81f",
+      "offset": 63519,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800f820",
+      "offset": 63520,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f821",
+      "offset": 63521,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800f822",
+      "offset": 63522,
+      "before": "ff",
+      "after": "53"
+    },
+    {
+      "address": "0x0800f823",
+      "offset": 63523,
+      "before": "ff",
+      "after": "78"
+    },
+    {
+      "address": "0x0800f824",
+      "offset": 63524,
+      "before": "ff",
+      "after": "23"
+    },
+    {
+      "address": "0x0800f825",
+      "offset": 63525,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800f826",
+      "offset": 63526,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800f827",
+      "offset": 63527,
+      "before": "ff",
+      "after": "03"
+    },
+    {
+      "address": "0x0800f828",
+      "offset": 63528,
+      "before": "ff",
+      "after": "53"
+    },
+    {
+      "address": "0x0800f829",
+      "offset": 63529,
+      "before": "ff",
+      "after": "70"
+    },
+    {
+      "address": "0x0800f82a",
+      "offset": 63530,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800f82b",
+      "offset": 63531,
+      "before": "ff",
+      "after": "bd"
+    }
+  ],
+  "verification": {
+    "ok": true,
+    "checks": [
+      {
+        "name": "size",
+        "ok": true,
+        "detail": "131072 bytes (expected 131072)"
+      },
+      {
+        "name": "vector-table",
+        "ok": true,
+        "detail": "SP=0x200046c0 reset=0x08003985 (stock values)"
+      },
+      {
+        "name": "bootloader-identical",
+        "ok": true,
+        "detail": "0x08000000..0x08003420 identical"
+      },
+      {
+        "name": "settings-identical",
+        "ok": true,
+        "detail": "0x0801c000..0x0801c7ff identical"
+      },
+      {
+        "name": "changed-bytes-accounted",
+        "ok": true,
+        "detail": "413 changed byte(s), all declared by patch emitter"
+      },
+      {
+        "name": "writable-region",
+        "ok": true,
+        "detail": "all writes inside 0x08003800..0x0800ab07 or a declared cave"
+      },
+      {
+        "name": "stock-identity",
+        "ok": true,
+        "detail": "stock sha256 f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850, crc16/ccitt-false 0xd425"
+      }
+    ],
+    "vector": {
+      "sp": "0x200046c0",
+      "reset": "0x08003985"
+    },
+    "unaccounted": []
+  },
+  "build": {
+    "timestamp": "2026-12-06T10:53:39.869Z",
+    "tool": "scripts/build/build.ts",
+    "runtime": {
+      "bun": "1.4.0",
+      "platform": "win32",
+      "arch": "x64"
+    },
+    "sources": {
+      "thumb.ts": "4371c3a91416093f73183ecc6f6b435e7550a1e97e8235ae2bc8a8d0f3bd7e41",
+      "asm.ts": "b953e9674039c5c32545e656650c116c469dd79add5b92f908ef6885f675eb9b",
+      "patch.ts": "f9015421c7ac93e9005b30e164e7c42959151e305690cd2ca2c695c3b73d4074",
+      "verify.ts": "0ff9f2b87549809b1396f58d69e2b3d5f5155c40092b4ca218e83b82734c6fc8",
+      "build.ts": "5fa8d72abb2218e385e51f8f74044ae83e242842a8d6b7311a76dd3d7903c033",
+      "patches.ts": "c46546f65ba6f7cec5f2a4e99e5bb53cc77f4d2eca260f7fef6d3b31b14bcfa9"
+    }
+  }
+}
