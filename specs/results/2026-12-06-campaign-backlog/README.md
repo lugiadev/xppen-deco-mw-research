@@ -352,7 +352,7 @@ controller performance, absolute physical limits. **HW0868 remains a candidate, 
 | P18 | **`M` mode negotiation: enumerate values, semantics, and whether any mode is faster** | — | **active, highest lever** |
 | P17 | **CL-61: resolve the four-way contradiction** | — | **active, campaign centre** |
 | P16 | STANDING PREMISE: frame size must be tested against distinct-report count before any reasoning builds on it | active |
-| P15 | CL-46: scan limit or transmit limit | **moved** — evidence now favours transmit/wire; needs the occupancy test |
+| P15 | CL-46: scan limit or transmit limit | **superseded by CL-61** |
 | P12 | Alternative legitimate sources for the lost TELEC internal photographs | queued |
 | P13 | Validate/expand the discrete-event simulator against competing hypotheses | queued |
 | P14 | Motion-dependent acquisition behaviour in the digitiser itself (motion → scan strategy) | queued |
@@ -372,6 +372,63 @@ Owner authorized local Git. Initial baseline commit **`54d26fe6e1baf8079250b7106
 all four P1 pcaps. Firmware blobs and stock mirrors remain excluded by design. No remote publication.
 
 **Off-machine backup of the stock firmware remains outstanding and is `owner:` work.**
+
+## 7. Phase 3b — adaptive resampling (fallback branch) · 2026-12-06
+
+Owner instruction: add firmware-side adaptive resampling as a **dedicated fallback research branch**. Native
+report-rate improvement remains the **primary objective**; resampling is complementary at best and is not a
+reason to abandon native-throughput work.
+
+### The constraint that governs the whole branch
+
+> **A resampled report is not an independent physical sample.**
+
+A 1000 Hz resampled stream carries **212 Hz of information** and must be labelled that way wherever it
+appears. This is the project's R10 rule applied to output frequency: a rate names its instrument. Any dossier,
+claim or table that presents an interpolated cadence without stating the underlying information rate is
+defective.
+
+**No output may imply that interpolation creates measurements.** The honest framing is: resampling redistributes
+existing information in time; it does not add any.
+
+### Why the branch is reachable at all
+
+The bus already has the headroom: endpoint `0x83`, `bInterval = 1`, **1000 reports/s available and unused**,
+against 212 reports/s emitted. So an emission-rate increase is mechanically possible even though the information
+rate cannot rise. That asymmetry is exactly what makes the branch worth studying — and exactly what makes it
+easy to misrepresent.
+
+### Work items
+
+| ID | Item | Status |
+|---|---|---|
+| R1 | Linear interpolation between bracketing real reports | active |
+| R2 | Higher-order (cubic / Catmull-Rom / Hermite) | active |
+| R3 | Bounded extrapolation from the last 2–3 samples, with distance and time bounds | active |
+| R4 | Adaptive prediction — velocity/acceleration gated, disabled on direction change | active |
+| R5 | Hybrid: interpolate when a next sample exists, extrapolate only inside a bounded window, hold otherwise | active |
+| R6 | Missing-slot compensation for window C's stall pattern | active |
+| R7 | Target cadences 250 / 500 / 1000 Hz | active |
+| R8 | Compute/memory/scheduling/USB feasibility on AT32F415 at 72 MHz | active |
+| R9 | Comparison against OpenTabletDriver-side resampling | active |
+
+### Metrics every evaluation must report
+
+Added latency (primary disqualifier), positional error at real sample instants in mm at 110 counts/mm, jitter
+p50/p95/p99, overshoot on abrupt direction change (**measured, not asserted**), stability under noise and when
+stationary, and behaviour during a stall versus steady motion.
+
+### The disqualifier to watch
+
+Anything that **buffers ahead** to interpolate is suspect by construction: it trades measured latency for
+predicted smoothness, in a device whose realistic latency floor is already 5.25 ms and whose wire is 90 % of
+that. A resampler that cannot be turned off and overshoots on direction change is a liability, not a feature.
+
+### Standing note
+
+`P23` examines whether OpenTabletDriver already provides equivalent benefit host-side. If it does, firmware
+resampling adds latency for nothing on the OTD path and matters only for raw-HID consumers — and "it belongs
+host-side, or nowhere" is a legitimate conclusion this branch is allowed to reach.
 
 ## What this does not grant
 
