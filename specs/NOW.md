@@ -31,8 +31,8 @@
 
 - [XHW-01](devices/XHW-01-deco-mw.md) — XP-Pen Deco MW — Model IT850B (0x28bd:0x0936, AT32F415 / updater IC 904, stock USBPcap characterized; PCB revision unverified) (characterized, usb 0x28bd:0x0936, hw unverified (owner product model: IT850B))
 
-Artifact manifests: 15 registered, 1 absent from this machine. Index: [artifacts/INDEX.md](../artifacts/INDEX.md).
+Artifact manifests: 18 registered, 1 absent from this machine. Index: [artifacts/INDEX.md](../artifacts/INDEX.md).
 
 Rows stay `pending` until their plan is accepted; see `/AGENTS.md` section 5.
 
-<!-- digest: 06bba907697c -->
+<!-- digest: 483629af86b6 -->
