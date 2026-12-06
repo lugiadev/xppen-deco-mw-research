@@ -90,7 +90,7 @@ export function trajectories(): Truth[] {
 	// Constant-curvature circle at 800 mm/s: 21 333 mm/s² of centripetal acceleration, no reversal.
 	{
 		const r = 30;
-		const omega = 800 / r / 1000; // rad per µs
+		const omega = 800 / (r * 1e6); // rad per µs: 800 mm/s on a 30 mm radius = 26.7 rad/s
 		out.push({
 			id: "arc",
 			note: "circle r=30 mm at 800 mm/s (a = v²/r = 21 333 mm/s²)",
@@ -169,18 +169,22 @@ export function trajectories(): Truth[] {
 		});
 	}
 
-	// Tightening spiral: curvature rises without bound, no reversal to detect.
+	// Tightening spiral: curvature rises without bound, no reversal to detect. Angular rate is the
+	// integral of v/r, not v·t/r — the latter is a discontinuous path and a broken test fixture.
 	{
 		const dur = 1_200_000;
+		const r0 = 40;
+		const r1 = 6;
+		const v = 900 / 1e6; // mm per µs
 		out.push({
 			id: "spiral",
 			note: "spiral r 40→6 mm at 900 mm/s, curvature rising",
 			durUs: dur,
 			pos: (t) => {
-				const p = Math.min(1, t / dur);
-				const r = 40 - 34 * p;
-				const a = (2 * Math.PI * 900 * (t / 1e6)) / r;
-				return { x: mm(101.6 + r * Math.cos(a)), y: mm(63.5 + r * Math.sin(a)) };
+				const u = Math.min(1, Math.max(0, t / dur));
+				const r = r0 + (r1 - r0) * u;
+				const theta = -(v * dur) / (r1 - r0) * Math.log(1 + ((r1 - r0) * u) / r0);
+				return { x: mm(101.6 + r * Math.cos(theta)), y: mm(63.5 + r * Math.sin(theta)) };
 			},
 			pressure: () => 1100,
 			type: () => 0xa1,
@@ -188,16 +192,17 @@ export function trajectories(): Truth[] {
 		});
 	}
 
-	// Step and hold: 20 mm jumps every 100 ms. Infinite acceleration; every predictor is wrong here.
+	// Step and hold: 20 mm jumps every 100 ms, then perfectly still. Infinite acceleration; every
+	// predictor is wrong here, and the jump never leaves the active area so no clamp contaminates it.
 	{
 		const dur = 1_500_000;
 		const apexes: Apex[] = [];
-		for (let k = 0; k < 15; k++) apexes.push({ tUs: k * 100_000, x: mm(40 + (k % 10) * 20), y: mm(80), dx: 1, dy: 0 });
+		for (let k = 0; k < 9; k++) apexes.push({ tUs: k * 100_000, x: mm(40 + k * 20), y: mm(80), dx: 1, dy: 0 });
 		out.push({
 			id: "steps",
-			note: "20 mm jumps every 100 ms, then perfectly still",
+			note: "20 mm jumps every 100 ms from x=40 to x=200 mm, then perfectly still",
 			durUs: dur,
-			pos: (t) => ({ x: mm(40 + (Math.floor(t / 100_000) % 10) * 20), y: mm(80) }),
+			pos: (t) => ({ x: mm(40 + Math.min(8, Math.floor(t / 100_000)) * 20), y: mm(80) }),
 			pressure: () => 2000,
 			type: () => 0xa1,
 			apexes,
@@ -212,6 +217,12 @@ export interface SampleOptions {
 	periodUs?: number;
 	/** Uniform timing jitter, ± µs. */
 	jitterUs?: number;
+	/**
+	 * Draw the interval from this observed multiset instead of a period + jitter model. A real capture
+	 * is the only thing that says what the digitiser's cadence actually looks like, and a synthetic
+	 * input that runs at a tidier cadence than the hardware is a synthetic result.
+	 */
+	gapsUs?: number[];
 	seed?: number;
 }
 
@@ -223,6 +234,7 @@ export function sampleTrajectory(truth: Truth, opts: SampleOptions = {}) {
 	const periodUs = opts.periodUs ?? 4740;
 	const jitterUs = opts.jitterUs ?? 400;
 	const rnd = mulberry32(opts.seed ?? 11);
+	const pool = opts.gapsUs && opts.gapsUs.length ? opts.gapsUs : null;
 	const samples: { tUs: number; x: number; y: number; pressure: number; tiltX: number; tiltY: number; type: number }[] = [];
 	let t = Math.floor(rnd() * periodUs);
 	while (t < truth.durUs) {
@@ -237,8 +249,10 @@ export function sampleTrajectory(truth: Truth, opts: SampleOptions = {}) {
 			tiltY: 0x24,
 			type: truth.type(t),
 		});
-		const next = t + periodUs + Math.round((rnd() * 2 - 1) * jitterUs);
-		t = Math.max(t + 1, next);
+		const step = pool
+			? pool[Math.floor(rnd() * pool.length)]!
+			: periodUs + Math.round((rnd() * 2 - 1) * jitterUs);
+		t = Math.max(t + 1, t + step);
 	}
 	return samples;
 }

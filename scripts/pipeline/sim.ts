@@ -107,6 +107,7 @@ export function run(arch: Arch, stim: Stimulus, opts: RunOpts = {}): Result {
 	let multiPolls = 0;
 
 	let i = 0;
+	let lastSlot: Slot | undefined;
 	for (let p = 0; p < polls; p++) {
 		const tp = p * pollUs;
 		// everything that became available before this host frame lands in the bank first
@@ -131,6 +132,16 @@ export function run(arch: Arch, stim: Stimulus, opts: RunOpts = {}): Result {
 		}
 		if (!bank.length) {
 			zeroPolls += 1;
+			if (!arch.hold || !lastSlot) continue;
+			// duplicate cadence: byte-identical re-send of the held sample. No new information.
+			duplicates += 1;
+			deliveries.push({
+				tUs: tp,
+				capturedUs: lastSlot.capturedUs,
+				real: lastSlot.real,
+				payloadIdx: lastSlot.idx,
+				ageUs: Math.max(0, tp - lastSlot.capturedUs),
+			});
 			continue;
 		}
 		let took = 0;
@@ -140,6 +151,7 @@ export function run(arch: Arch, stim: Stimulus, opts: RunOpts = {}): Result {
 			if (age > FRAME_US) staleDeliveries += 1;
 			if (seen.has(slot.idx)) duplicates += 1;
 			seen.add(slot.idx);
+			lastSlot = slot;
 			deliveries.push({
 				tUs: tp,
 				capturedUs: slot.capturedUs,
@@ -163,7 +175,7 @@ export function run(arch: Arch, stim: Stimulus, opts: RunOpts = {}): Result {
 	}
 
 	const seconds = end / 1e6;
-	const c = cost(arch, deliveries.length, seconds, polls);
+	const c = cost(arch, deliveries.length, seconds, polls, deliveries.length - duplicates);
 	const realCount = deliveries.filter((x) => x.real).length;
 	const ppm = opts.ppm ?? 0;
 	return {

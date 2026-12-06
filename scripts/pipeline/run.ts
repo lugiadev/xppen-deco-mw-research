@@ -24,6 +24,7 @@ function merge(a: Arch, runs: Result[], id: string, cadence: "REAL" | "SYNTHETIC
 	const seconds = runs.reduce((s, r) => s + r.seconds, 0);
 	const polls = runs.reduce((s, r) => s + r.polls, 0);
 	const emitted = runs.reduce((s, r) => s + r.emitted, 0);
+	const duplicates = runs.reduce((s, r) => s + r.duplicates, 0);
 	return {
 		arch: a.id,
 		stimulus: id,
@@ -33,7 +34,7 @@ function merge(a: Arch, runs: Result[], id: string, cadence: "REAL" | "SYNTHETIC
 		emitted,
 		emittedReal: runs.reduce((s, r) => s + r.emittedReal, 0),
 		emittedNotReal: runs.reduce((s, r) => s + r.emittedNotReal, 0),
-		duplicates: runs.reduce((s, r) => s + r.duplicates, 0),
+		duplicates,
 		staleDeliveries: runs.reduce((s, r) => s + r.staleDeliveries, 0),
 		lost: runs.reduce((s, r) => s + r.lost, 0),
 		queueMax: Math.max(...runs.map((r) => r.queueMax)),
@@ -41,7 +42,7 @@ function merge(a: Arch, runs: Result[], id: string, cadence: "REAL" | "SYNTHETIC
 		multiPolls: runs.reduce((s, r) => s + r.multiPolls, 0),
 		age: stats(ageUsList),
 		held: stats(heldUsList),
-		cost: cost(a, emitted, seconds, polls),
+		cost: cost(a, emitted, seconds, polls, emitted - duplicates),
 		slips: runs.reduce((s, r) => s + r.slips, 0),
 		ageUsList,
 		heldUsList,

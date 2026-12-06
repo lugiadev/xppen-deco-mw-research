@@ -1652,3 +1652,51 @@ endpoint, or the descriptor requires that: endpoint `0x83` is an interrupt IN wi
 
 **"One report per frame" is an implementation decision that no measurement constrains.** Recorded because it was
 being treated as architecture.
+
+## CL-102 — The "925 Hz class capability" figure is retired · **resolved, it overstated by 2–4.4×**
+
+P7 derived 925 Hz from the EMR slot budget and it has been quoted since as "this class can scan at ~925 Hz, so
+211 Hz must be pacing". C2 recomputed it with all the terms present:
+
+| Model | Arithmetic | Result |
+|---|---|---:|
+| **1 axis**, 7 coils, position only | 7 × 154.4 µs = 1080.8 µs | **925.2 Hz** |
+| **2 axes**, 7 coils, position only | 2161.6 µs | **462.6 Hz** |
+| **2 axes + 3.8 ms telemetry** (1999 design) | 5961.6 µs | **167.7 Hz** |
+| Candidate part documented | 220 dots/s = 4545.5 µs | leaves **2383.9 µs** telemetry budget |
+| **Observed** | 211 Hz = 4739.3 µs | — |
+
+**925 Hz was a single-axis, position-only number with no second axis and no telemetry term.** It overstates the
+two-axis position-only bound by **2.00×** and the observed rate by **4.38×**.
+
+**211 Hz is 95.9 % of the candidate part's documented 220 dots/s and 45.6 % of the two-axis position-only
+bound.** With the documented part's own budget leaving 2.38 ms for telemetry, the observed 211 Hz is
+**essentially the part's specification being met**, not a throttled device.
+
+**What actually binds is coordinates + telemetry on a fixed sequencer period** — not the coil loop, not the
+clock, not the wire.
+
+## CL-103 — Clock scaling is not the lever for the panel; sequencer depth is · **resolved**
+
+C2's mechanism argument, and it is the cleanest available:
+
+- `gaomon-s620-cfw` runs a **72 MHz core with a 130 µs slot** — that is **9,360 clocks per slot**. The clock is
+  not scarce; the slot is. That project's route to speed is **alternating axes**, not raising the clock.
+- HW0808 and HW0868 carry **4/8 MHz** and **8/16 MHz** crystals respectively. Their documented rates (133 and 220
+  dots/s) are not a /2ⁿ rung of either crystal: 4, 8 and 16 MHz all land on 244.14 Hz, and 220 sits in the dead
+  gap between 244.14 and 122.07. 220 needs a ÷5 and a ÷11 — a **programmed counter**, not a divider chain.
+- The excitation set (167–667 kHz) has no arithmetic relationship to 220, and a shorter carrier would trend the
+  rate **up**, not hold it.
+
+**So: the scan cadence is a sequencer decision, not a clock function.** Raising the controller's clock would not
+raise its sample rate.
+
+## CL-104 — Independently confirmed: 19200 is a mode, not the baseline
+
+C2 reaches CL-79 independently and adds a free falsifier:
+
+> Run the device in the 19200 (opened) state and measure. If pacing falls to **≤ 192 frames/s**, the wire limit
+> is real and the states are coupled. If pacing holds near **211 with periodic ring clears** at `sub_8007108`,
+> the link and the scan are independent domains and the 5.46× headroom is **unusable**.
+
+That experiment needs no new capability — only the existing open command.

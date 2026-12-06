@@ -5,7 +5,9 @@
 // keeps the identical struct.
 
 import type { Report } from "../capture";
-import { NOMINAL_GAP_US, SLOT_US, type Emit, type Sample } from "../types";
+import { NOMINAL_GAP_US, SLOT_US, clamp, mulDiv, type Emit, type Sample } from "../types";
+
+export { clamp, mulDiv };
 
 export interface History {
 	/** Oldest of the three kept samples. */

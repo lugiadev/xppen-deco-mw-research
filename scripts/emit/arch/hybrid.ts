@@ -22,8 +22,12 @@ export class Hybrid implements Emitter {
 	readonly id = "E-hybrid";
 	readonly ramBytes = 144;
 
+	constructor(boundUnits = 200, maxHorizonUs = 8000) {
+		this.cfg = { ...defaults(), boundUnits, maxHorizonUs };
+	}
+
 	private h: History = { s0: null, s1: null, s2: null };
-	private cfg = defaults();
+	private cfg: ReturnType<typeof defaults>;
 	private vx = 0;
 	private vy = 0;
 	private prevVx = 0;

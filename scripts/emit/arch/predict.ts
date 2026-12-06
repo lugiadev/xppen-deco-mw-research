@@ -16,8 +16,12 @@ export class Predict implements Emitter {
 	readonly id = "D-predict";
 	readonly ramBytes = 112;
 
+	constructor(boundUnits = 200, maxHorizonUs = 8000) {
+		this.cfg = { ...defaults(), boundUnits, maxHorizonUs };
+	}
+
 	private h: History = { s0: null, s1: null, s2: null };
-	private cfg = defaults();
+	private cfg: ReturnType<typeof defaults>;
 	/** Velocity in 1/1024 raw units per microsecond, per axis. */
 	private vx = 0;
 	private vy = 0;

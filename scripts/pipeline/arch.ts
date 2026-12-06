@@ -1,9 +1,7 @@
 // origin: new
-// Architecture table and cost model for the acquisition-pipeline study.
-//
-// Every constant below is either (a) read out of the stock firmware image, (b) measured from
-// a capture, or (c) arithmetic on those two. Nothing here was measured on a device. Constants
-// carry a grade so the README can price the table honestly.
+// Architecture table and cost model. Every constant is read from the stock image, measured from
+// a capture, or arithmetic on those two. Nothing here was measured on a device. Constants carry
+// a grade so the README can price the table honestly.
 
 /** Nominal digitiser frame period. Ticket constant; 4.7414 ms mean measured in the captures. */
 export const FRAME_US = 4716;
@@ -15,7 +13,6 @@ export const CM4_HZ = 72_000_000;
 export const PEN_BAUD = 19200;
 /** 8N1: ten bit-times per byte. */
 export const BYTES_PER_S = PEN_BAUD / 10;
-
 // ---- cycle constants ------------------------------------------------------
 /** FACT (derived): 0.189 % of a 4.716 ms frame = 642 cycles. */
 export const BUILD_CYCLES = 642;
@@ -42,6 +39,8 @@ export interface Arch {
 	title: string;
 	/** samples the emitter may take per host frame */
 	drain: number;
+	/** re-send the held sample when the bank is empty (duplicate cadence, no new information) */
+	hold?: boolean;
 	/** mailbox slots; 1 = newest-only (§6 of the README) */
 	depth: number;
 	/** report bytes 10-11 carry capture age */
@@ -57,10 +56,10 @@ export interface Arch {
 }
 
 /**
- * Receive-path detection latency. A DMA ring that is only harvested on half-transfer or
- * transfer-complete hands the parser 128 B or 256 B of backlog at once: at 1920 B/s that is
- * 66.7 ms or 133 ms. An IDLE-line interrupt harvests at end-of-frame, one byte-time later.
- * The stock per-byte ISR harvests at 52 µs. This term is why DMA is not free.
+ * Receive-path detection latency. A DMA ring harvested on half-transfer or transfer-complete
+ * hands the parser 128 B or 256 B at once: at 1920 B/s that is 66.7 ms or 133 ms. An IDLE-line
+ * interrupt harvests at end-of-frame, one byte-time later. The stock per-byte ISR: 52 us.
+ * This term is why DMA is not free.
  */
 export function detectUs(rx: RxMode): number {
 	switch (rx) {
@@ -75,7 +74,7 @@ export function detectUs(rx: RxMode): number {
 	}
 }
 
-const STOCK_QUEUE = 2 * 100 * 13; // two 100 x 13 B rings at 0x200027DC / 0x200022C6
+const STOCK_QUEUE = 2 * 100 * 13; // two 100 x 13 B report rings at 0x200027DC / 0x200022C6
 const RING = 256; // unk_200010C0, memset 0x100 by sub_8007108
 
 export const ARCHS: Arch[] = [
@@ -133,6 +132,21 @@ export const ARCHS: Arch[] = [
 		detectUs: detectUs("isr"),
 		ramBytes: RING + 16 + 4,
 		flashBytes: 210,
+		overflow: "drop-oldest",
+	},
+	{
+		id: "a2b-hold-1khz",
+		title: "A2b 1 kHz emitter that re-sends the held sample (duplicate cadence)",
+		drain: 1,
+		depth: 1,
+		hold: true,
+		timestamp: false,
+		rx: "isr",
+		sched: "none",
+		emitClock: "host",
+		detectUs: detectUs("isr"),
+		ramBytes: RING + 16,
+		flashBytes: 120,
 		overflow: "drop-oldest",
 	},
 	{
@@ -219,6 +233,20 @@ export const ARCHS: Arch[] = [
 		flashBytes: 120,
 		overflow: "drop-newest",
 	},
+	{
+		id: "a6-newest-4",
+		title: "A6 slow consumer, drop-newest, four-slot queue (staleness grows)",
+		drain: 1,
+		depth: 4,
+		timestamp: false,
+		rx: "isr",
+		sched: "none",
+		emitClock: "host",
+		detectUs: detectUs("isr"),
+		ramBytes: RING + 64,
+		flashBytes: 140,
+		overflow: "drop-newest",
+	},
 ];
 
 export interface Cost {
@@ -227,14 +255,14 @@ export interface Cost {
 	cpuPct: number;
 }
 
-/**
- * Cycle accounting. The report build (642) is per emitted report. The RX path is per byte on
- * the wire and does not care how often we emit. The emitter ISR is per host frame. The RTX
- * tick is per millisecond and is only present when RTX runs the system.
- */
-export function cost(a: Arch, emitted: number, seconds: number, polls: number): Cost {
-	let perReport = a.timestamp ? BUILD_CYCLES + TS_CYCLES : BUILD_CYCLES;
-	if (a.drain > 1) perReport += 18; // bank slot bookkeeping, INFERENCE
+/** Report build (642) per fresh sample, 60 cycles per re-sent sample, RX per byte on the wire,
+ * emitter per host frame, RTX tick per millisecond. Only the last three are clocked. */
+export function cost(a: Arch, emitted: number, seconds: number, polls: number, fresh = emitted): Cost {
+	const perReport = a.timestamp ? BUILD_CYCLES + TS_CYCLES : BUILD_CYCLES;
+	const bankCost = a.drain > 1 ? 18 : 0; // bank slot bookkeeping, INFERENCE
+	// a re-sent sample is a 12-byte copy into the FIFO, not a rebuild
+	const resend = Math.max(0, emitted - fresh);
+	const build = fresh * (perReport + bankCost) + resend * 60;
 	let rx = 0;
 	switch (a.rx) {
 		case "isr":
@@ -253,7 +281,7 @@ export function cost(a: Arch, emitted: number, seconds: number, polls: number): 
 	}
 	const emitter = a.emitClock === "event" ? 0 : polls * POLL_ISR_CYCLES;
 	const tick = a.sched === "rtx" ? 1000 * RTX_TICK_CYCLES : 0;
-	const total = emitted * perReport + seconds * rx + emitter + seconds * tick;
+	const total = build + seconds * rx + emitter + seconds * tick;
 	return {
 		cyclesPerReport: emitted ? total / emitted : 0,
 		cyclesPerSecond: seconds ? total / seconds : 0,
@@ -261,11 +289,8 @@ export function cost(a: Arch, emitted: number, seconds: number, polls: number): 
 	};
 }
 
-/**
- * Emission-clock drift. SOF is the host's own 1 kHz delivered over USB, so an emitter clocked
- * by it has no second free-running oscillator and no drift term at all. An MCU timer has one.
- * Returns the number of host frames where the emitter fires twice or not at all, over the run.
- */
+/** Emission-clock slips: SOF-clocked emitters have no second oscillator, so 0. An MCU timer
+ * beats against the host grid at |f1-f2|; every beat is one duplicate or one skipped duplicate. */
 export function driftSlips(ppm: number, seconds: number): number {
 	// A 1 kHz emitter and a 1 kHz host grid beat at |f1-f2|. Each beat is one slip.
 	return seconds * 1000 * (Math.abs(ppm) / 1e6);

@@ -10,9 +10,9 @@
 // A synthetic report can raise the emission rate and the distinct-payload count while adding zero
 // information. The sample-age column is the one that cannot be faked.
 
-import { UNITS_PER_MM } from "../types";
+import { UNITS_PER_MM } from "./types";
 import { mean, quantile, stdev } from "../sim/stats";
-import type { Emit } from "../types";
+import type { Emit } from "./types";
 import type { Truth } from "./truth";
 
 export interface Stats {
@@ -54,6 +54,8 @@ export interface Metrics {
 	declined: number;
 	/** Report bytes that were built by arithmetic rather than copied from a frame. */
 	syntheticFrac: number;
+	/** Longest emission gap that the source itself does not explain. Negative means none. */
+	excessGapMs: number;
 	posErrInstantMm: Stats | null;
 	posErrDeclaredMm: Stats | null;
 	overshootMm: Stats | null;
@@ -62,7 +64,22 @@ export interface Metrics {
 	stable: boolean;
 }
 
-export function measure(emits: Emit[], fromUs: number, toUs: number, frames: number, declined: number, truth?: Truth): Metrics {
+export function measure(
+	emitsAll: Emit[],
+	fromUs: number,
+	toUs: number,
+	frames: number,
+	declined: number,
+	truth?: Truth,
+	lastSampleUs?: number,
+	srcMaxGapMs?: number,
+): Metrics {
+	// The drain tail exists so the endpoint pipeline empties. It is not part of the stream: after the
+	// last frame every architecture would be describing a pen that stopped existing. Those emissions
+	// are dropped here rather than counted as latency, which would flatter stock and punish every
+	// architecture that keeps reporting.
+	const cutoff = lastSampleUs === undefined ? Infinity : lastSampleUs + 2000;
+	const emits = emitsAll.filter((e) => e.wireUs <= cutoff);
 	const spanS = (toUs - fromUs) / 1e6;
 	const sampleAge = emits.map((e) => (e.wireUs - e.srcUs) / 1000);
 	const declaredAge = emits.map((e) => (e.wireUs - e.claimUs) / 1000);
@@ -136,11 +153,12 @@ export function measure(emits: Emit[], fromUs: number, toUs: number, frames: num
 		maxGapMs: maxGap,
 		declined,
 		syntheticFrac: emits.length ? emits.filter((e) => e.origin === "synthetic").length / emits.length : 0,
+		excessGapMs: maxGap - (srcMaxGapMs ?? 0),
 		posErrInstantMm,
 		posErrDeclaredMm,
 		overshootMm,
 		biasMm,
-		stable: Number.isFinite(p50) && maxGap <= Math.max(2.5, p50 * 2.5) && p50 > 0,
+		stable: Number.isFinite(p50) && maxGap <= Math.max(2.5, (srcMaxGapMs ?? 0) + 2.5, p50 * 2.5) && p50 > 0,
 	};
 }
 
