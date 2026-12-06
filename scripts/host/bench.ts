@@ -100,7 +100,7 @@ function main(): void {
 	mkdirSync(resolve(root, ".scratch"), { recursive: true });
 	writeFileSync(resolve(root, ".scratch/host-bench-results.json"), JSON.stringify(results, null, 2));
 
-	console.log("=== SYNTHETIC BENCHMARK (180 Hz Display Grid / 212 Hz Input, 1920x1080px, 16:9 Full Area) ===");
+	console.log("=== SYNTHETIC BENCHMARK (180 Hz Display Grid / 212 Hz Input, 1920x1080px, 16:9 Custom Area) ===");
 	console.log("id | statRms | turn90 | lagMs | slowLag | zeroLag | u350% | over% | us/rpt");
 	for (const r of results) {
 		const s = r.synthetic;

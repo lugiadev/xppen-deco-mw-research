@@ -35,7 +35,7 @@ export const DECO_MW_SPEC: TabletSpec = {
 	maxY: 25400,
 };
 
-// Matches the active 16:9 full-vertical osu! mapping without rotation or clipping distortion.
+// Matches the active 16:9 custom tablet area (107.685 x 60.57281 mm @ 103.03615, 60.26008) on 1920x1080 without rotation.
 export const OWNER_AREA_SPEC: OtdAreaSpec = {
 	tabletWidthMm: 107.685,
 	tabletHeightMm: 60.57281,

@@ -1,6 +1,6 @@
 # Beyond Firmware: Host-Side Input Optimization (XP-Pen Deco MW)
 
-> **Scope and hardware state:** The XP-Pen Deco MW (`IT850B`, hardware unit `XHW-01`, MI_02 12-byte interface) remains on **original stock firmware**. No firmware patches, DFU transfers, or device clock writes are performed in Phase II. All host-side optimizations run strictly inside **OpenTabletDriver (OTD) 0.6.8.1** on Windows for **osu!lazer** (`180 Hz` display).
+> **Scope and hardware state:** The XP-Pen Deco MW (`IT850B`, hardware unit `XHW-01`, MI_02 12-byte interface) remains on **original stock firmware**. No firmware patches, DFU transfers, or device clock writes are performed in Phase II. All host-side optimizations target the actual play pipeline: **OpenTabletDriver (`0.6.8.1`)**, **Windows Ink Absolute Mode**, a **custom `107.685 × 60.57281 mm` 16:9 tablet area** centered at **`(103.03615, 60.26008) mm`** (`0°` rotation) mapped to **`1920 × 1080`**, and **osu!lazer** on a **`180 Hz` display** for fast jumps, flicks, DTHR, and consistency-oriented skill grinding.
 
 ---
 
@@ -9,10 +9,10 @@
 Phase I reverse engineering (`P1`, `P23`, `TA2`, `P3`, `P4`, and the `K8` recovery) established the physical ceiling of the stock Deco MW digitizer (`XHW-01`, matched by OTD's `"XP-Pen Deco M"` 12-byte configuration):
 
 - **Physical resolution & native cadence:** `203.2 × 127.0 mm` (`40640 × 25400` counts = `200 counts/mm`, `5080 LPI`), reporting at **`~211 Hz`** (`4.716 ms` median report period) on `EP 0x83`.
-- **Stationary noise & quantization floor:** `WinA` static hover captures exhibit `noiseFloor = 2–3` raw counts (`0.010–0.015 mm`) and `79.35%` duplicate payloads (`longest run = 283`). Mapped onto the active `107.685 × 60.57281 mm -> 1920 × 1080 px` (`17.83 px/mm`) 16:9 area, stationary hover RMS jitter in unfiltered OTD is **`0.283 px`** (`p99 = 0.571 px`).
+- **Stationary noise & quantization floor:** `WinA` static hover captures exhibit `noiseFloor = 2–3` raw counts (`0.010–0.015 mm`) and `79.35%` duplicate payloads (`longest run = 283`). Mapped onto the owner's custom **`107.685 × 60.57281 mm -> 1920 × 1080 px` (`17.83 px/mm`)** 16:9 area (`~1.887×` higher magnification than the full `203.2 × 114.3 mm` width), unfiltered OTD stationary hover RMS jitter is **`0.283 px`** (`p99 = 0.571 px`).
 - **Hover dropouts (`WinC`):** Continuous hover sweeps drop `14.1%` of report slots (`2–25` consecutive slots) cleanly as OOR/idle gaps.
 - **No heavy hardware EMA smoothing:** Unlike Wacom CTL/CTH tablets, stock `IT850B` firmware delivers raw/lightly filtered coordinates directly from the scan loop. Anti-hardware-smoothing filters (`Reconstructor`) therefore differentiate quantization noise rather than recovering hidden signal.
-- **R10 Measurement Honesty:** Upsampling `211 Hz` HID reports to `~1000 Hz` host pointer events **does not** create new physical sensor samples. On a `180 Hz` display (`5.556 ms` refresh period), a `211 Hz` zero-order hold produces beat aliasing and staircase contour lag (`5.51 px` RMS zero-lag error on a `220 mm/s` circle). Pure non-predictive curve interpolation eliminates the inter-frame staircase (`2.04 px` RMS, `2.7×` reduction) in exchange for exactly one report period of geometric lookback delay (`+3.50 ms` on fast sweeps).
+- **R10 Measurement Honesty & Optimization Priority:** Upsampling `211 Hz` HID reports to `~1000 Hz` host pointer events **does not** create new physical sensor samples. For fast jumps, flicks, DTHR, and consistent muscle memory, low latency and sharp direction-change fidelity take priority over synthetic output rate: **Profile B (`Chatter Exterminator SMOOTH, S = 12`)** is set as the **initial active configuration**, cutting modeled stationary jitter by **`71.4%`** (`0.283 -> 0.081 px`) with **`+0.00 ms`** added algorithmic lag. **Profile E** (`Chatter + Temporal Resampler`, `1000 Hz, PR = 0.0, extraFrames = false`) is retained as an optional smoothness-oriented preset for continuous tracking where its `3.5–5 ms` additional modeled lag is acceptable.
 
 ---
 
@@ -28,13 +28,12 @@ Per upstream `ppy/osu-wiki` (`Rules/en.md`), gameplay modifications are strictly
   - **Drawing / non-gaming utilities (`Stroke Snapping`, `Slimy Scylla` Pulled String):** Intended for illustration or alter physical-to-cursor topology (`Stroke Snapping` snaps strokes together); `Slimy Scylla` also defaults `always_apply_to_hover = false` so hover aiming is bypassed.
   - Note: community thread `https://osu.ppy.sh/community/forums/topics/2254092` is behind a Cloudflare anti-bot challenge and could not be fetched directly; manual browser review is noted as an open item below.
 
-### 2.2 Critical osu!lazer Input Conflict Warning (`OpenTabletDriverHandler`)
+### 2.2 `osu!lazer` Input Handler Architecture & Conflict Verification (`input.json`)
 
-Inspecting upstream `ppy/osu-framework` (`OpenTabletDriverHandler.cs`, `PenHandler.cs`, `InputHandler.cs`) and local osu!lazer (`2026.1117.0-lazer`) configuration revealed an active pipeline hazard:
-- `osu!lazer` ships an **embedded OpenTabletDriver instance** (`OpenTabletDriverHandler`) whose `Enabled` bindable defaults to `true`. In the active game configuration, `IgnoredInputHandlers` is empty (`""`).
-- If osu!lazer's built-in **Tablet** handler remains enabled alongside external `OpenTabletDriver.Daemon.exe`, external daemon filters are **bypassed or overridden** (`P23`).
-- **Required osu!lazer setting:** Disable **Settings -> Input -> Tablet** (internal OTD) inside osu!lazer (`IgnoredInputHandlers`) so osu!lazer consumes pointer events exclusively from external OTD (`WinInkAbsoluteMode` via `SDL3Window`/`PenHandler`, or `AbsoluteMode` via `SendInput`/`MouseHandler`), keeping `Raw Input` on or off per preference with `CursorSensitivity = 1.0` and `MapAbsoluteInputToWindow = False`.
-- **Windows Ink vs `AbsoluteMode` (`SendInput`):** The owner's active profile intentionally uses `VoiDPlugins.OutputMode.WinInkAbsoluteMode` (`Sync: false`, `ForcedSync: false`) plus `WindowsInkButtonHandler` (`Eraser Tip`) and `SmoothScroll` bindings so both desktop/creative work and osu! function seamlessly. Note that OTD's Wiki FAQ (`WindowsAppSpecific`) recommends disabling Windows Ink primarily for `osu!stable` Raw Input; for `osu!lazer` with internal OTD disabled, either `WinInkAbsoluteMode` or pure `AbsoluteMode` works cleanly with external OTD filters.
+Inspecting upstream `ppy/osu-framework` (`OpenTabletDriverHandler.cs`, `FrameworkConfigManager.cs`, `InputConfigManager.cs`, `PenHandler.cs`, `InputHandler.cs`) and the active `osu!lazer` (`2026.1117.0-lazer`) files established exact runtime behavior:
+- `FrameworkConfigManager.cs` marks `IgnoredInputHandlers` in `framework.ini` as `[Obsolete]` — `osu-framework` stores per-handler enable state in **`%AppData%\osu\input.json`** via `InputConfigManager` instead of `framework.ini`.
+- Although `OpenTabletDriverHandler.Enabled` defaults to `true` on a fresh install, inspection of the active `%AppData%\osu\input.json` confirmed that `"osu.Framework.Input.Handlers.Tablet.OpenTabletDriverHandler, osu.Framework"` already has **`"Enabled": false`** (`"IsActive": false`), while `"PenHandler"` (`"Enabled": true, "Sensitivity": 1.0`) and `"WindowsMouseHandler"` (`"UseRelativeMode": false, "Sensitivity": 1.0, "Enabled": true`) are active. External OTD therefore drives `osu!lazer` without competition from osu!lazer's embedded tablet driver.
+- **Windows Ink vs `AbsoluteMode` (`SendInput`):** The active profile uses `VoiDPlugins.OutputMode.WinInkAbsoluteMode` (`Sync: false`, `ForcedSync: false`) plus `WindowsInkButtonHandler` (`Eraser Tip`) and `SmoothScroll` bindings, feeding `osu!lazer`'s `SDL3Window -> PenHandler` cleanly at `1.0` sensitivity (`MapAbsoluteInputToWindow = False` in `framework.ini`, `WindowMode = Borderless`, `FrameSync = Unlimited`). Keep osu!lazer **Settings -> Input -> Tablet** toggled **Off** (`Enabled: false` in `input.json`) across updates so external daemon filters are never bypassed.
 
 ---
 
@@ -96,17 +95,33 @@ All filter ports ([otdFilters.ts](../scripts/host/otdFilters.ts), [temporalResam
 
 | Profile | Filters (Exact Stage & Order) | Stat RMS (`px`) | 90° Turn (`px`) | Fast / Slow Lag (`ms`) | 180 Hz Contour (`px`) | Overshoot (`%`) | Micro `0.35 mm` (`%`) | Role |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **A: Stock Baseline** | None (`Filters: []`) | 0.283 | **0.54** | **2.25 / 2.5** | 5.51 | 0.02% | 99.9% | Zero-filter reference; shows `5.51 px` ZOH staircase on 180 Hz sweeps. |
-| **B: Minimal Anti-Jitter** | `Chatter Exterminator SMOOTH` (`S = 12`) | **0.081** | **0.54** | **2.25 / 2.5** | 5.51 | **0.00%** | **100.0%** | Lowest-latency option (`+0.00 ms` lag); eliminates hover rattle (`3.5×`) with zero corner distortion. |
-| **C: Low-Latency Smoothing** | `Radial Follow Tablet` (`Outer=0.25mm, c=0.80, Knee=2`) | 0.088 | 3.32 | 3.50 / 11.0 | 5.50 | 0.01% | **100.0%** | Bounded max lag (`0.25 mm` leash) for softer hand tremor control without resampler delay. |
-| **D: Pure Resampling** | `Temporal Resampler` (`1000 Hz, PR=0.0, Lat=0, Rev=1.0, extra=false`) | 0.242 | 2.06 | 5.75 / 7.5 | **2.04** | 0.02% | **100.0%** | Best single-plugin choice for 180 Hz contour fluidity (`2.7×` smoother circles, zero prediction). |
-| **D2: Alternative Resampling** | `BezierInterpolator` (`1000 Hz, s=1.0`) | 0.204 | 3.37 | 7.50 / 7.5 | **1.77** | 0.02% | **100.0%** | Lowest display jerk (`1.64M px/s²` vs `2.77M` on `winC`), `+1.75 ms` slower than D. |
-| **E: Recommended Active** | 1. `Chatter Exterminator SMOOTH` (`S=12`) -> 2. `Temporal Resampler` (`1000 Hz, PR=0.0, extra=false`) | **0.081** | **2.06** | **5.75 / 7.5** | **2.04** | **0.00%** | **100.0%** | **Best overall balance:** combines B's `0.081 px` quiet hover with D's `2.04 px` 180 Hz smoothness and **zero penalty** to corners, lag, or overshoot. |
+| **A: Stock Baseline** | None (`Filters: []`) | 0.283 | **0.54** | **2.25 / 2.5** | 5.51 | 0.02% | 99.9% | Unfiltered baseline; `0.283 px` static RMS (`0.571 px` p99). |
+| **B: Active Initial Config** | `Chatter Exterminator SMOOTH` (`S = 12`) | **0.081** | **0.54** | **2.25 / 2.5** | 5.51 | **0.00%** | **100.0%** | **Initial low-latency default:** **`71.4%`** static RMS reduction (`+0.00 ms` added lag, `0.54 px` corner accuracy) for jumps, flicks, and DTHR. |
+| **C: Low-Latency Smoothing** | `Radial Follow Tablet` (`Outer=0.25mm, c=0.80, Knee=2`) | 0.088 | 3.32 | 3.50 / 11.0 | 5.50 | 0.01% | **100.0%** | Bounded max lag (`0.25 mm` leash) for gentle tremor damping without resampler delay. |
+| **D: Pure Resampling** | `Temporal Resampler` (`1000 Hz, PR=0.0, Lat=0, Rev=1.0, extra=false`) | 0.242 | 2.06 | 5.75 / 7.5 | **2.04** | 0.02% | **100.0%** | Single-plugin `~995 Hz` non-predictive interpolation; `3.5–5 ms` extra modeled lag. |
+| **D2: Alternative Resampling** | `BezierInterpolator` (`1000 Hz, s=1.0`) | 0.204 | 3.37 | 7.50 / 7.5 | **1.77** | 0.02% | **100.0%** | Lowest display jerk (`1.64M px/s²`), `+5.25 ms` over Stock and `3.37 px` 90° turn rounding. |
+| **E: Smoothness Alternative** | 1. `Chatter Exterminator SMOOTH` (`S=12`) → 2. `Temporal Resampler` (`1000 Hz, PR=0.0, extra=false`) | **0.081** | 2.06 | 5.75 / 7.5 | **2.04** | **0.00%** | **100.0%** | **Optional smoothness-oriented profile:** keeps B's `71.4%` static noise cut + `2.04 px` 180 Hz contour at the cost of `+3.5–5 ms` lag & `2.06 px` 90° corner rounding. |
 
-Why **`Chatter Exterminator SMOOTH (S=12)`** goes **strictly before** **`Temporal Resampler (PR=0.0)`** in Profile **E**:
-- Placing `Chatter Exterminator` in `PreTransform` Slot 1 lets its degree-19 gate see native `211 Hz` raw digitizer steps (`~2–4` count static noise vs `> 11` count real motion), quieting static noise before quadratic spline fitting (`statRms`: `0.242 -> 0.081 px`). Once moving faster than `~10.6 mm/s`, the gate stays wide open (`weight = 1.0`), adding **`0.00 ms`** lag or corner distortion beyond `Temporal Resampler` alone.
-- Reversing the order or placing `Chatter Exterminator RAW` *after* `1000 Hz` upsampling would shrink per-tick movement `~4.7×`, causing slow sliders to fall under the chatter threshold.
-- Setting `extraFrames = false` avoids redundant synchronous+async double emissions `< 0.1 ms` apart (`995 Hz` clean tick spacing vs `1205 Hz` irregular double-ticks).
+### 4.3 Decision Rationale: Profile B vs. Profile E, Custom Area Scale & Verification Boundaries
+
+- **Why Profile B (`Chatter Exterminator SMOOTH, S = 12`) is preferred for initial low-latency aiming:**
+  - **Jumps, flicks, and DTHR fidelity:** Stock `211 Hz` jitter on rest/slow hold is cut by **`71.4%`** (`0.283 -> 0.081 px` RMS; `0.571 -> 0.089 px` `p99`), yet above ~`13` raw counts/report (`~13.8 mm/s`), the degree-19 weight gate saturates to `1.0` (identity passthrough). Fast snaps, sharp `90°` turns (`0.54 px`), `180°` reversals (`0.54 px`), and `0.35 mm` micro-corrections (`100.0%`) pass with **zero overshoot (`0.00%`)** and **`+0.00 ms` added algorithmic delay** (`2.25 ms` modeled on `180 Hz` grid, identical to unfiltered Stock).
+  - **Zero modeled extra lag != zero physical latency:** Baseline `2.25 ms` modeled midpoint lag reflects only the `211 Hz` sample hold and `180 Hz` grid phase; actual physical latency also includes digitizer scan conversion, USB scheduling, Windows Ink / VMulti delivery, SDL3 `PenHandler`, and the `180 Hz` panel refresh (`5.56 ms`).
+- **Why Profile E remains a worthwhile smoothness-oriented alternative (and what it costs):**
+  - Placing `Chatter Exterminator SMOOTH (S=12)` ahead of `Temporal Resampler (1000 Hz, PR=0.0, extraFrames=false)` preserves B's `0.081 px` quiet hold while eliminating the `211 Hz -> 180 Hz` zero-order-hold staircase (`5.51 px -> 2.04 px` circular contour RMS, `~994.8 Hz` host stream). Reversing the order or moving `Chatter Exterminator` after `1000 Hz` upsampling would shrink per-tick deltas `~4.7×` and cause slow tracking to hit the chatter floor.
+  - That visual fluidity trades away both **latency** and **direction-change sharpness**: `Temporal Resampler` at `PR = 0.0` interpolates one interval behind the newest packet (`v2 -> v1`), adding **`+3.50 ms` on fast circular sweeps (`2.25 -> 5.75 ms`) and `+5.0 ms` on `18 mm/s` continuous tracking (`2.5 -> 7.5 ms`) — an additional `3.5–5 ms` of modeled lag** — while rounding instantaneous `90°` direction changes from `0.54 px` to `2.06 px` (`~3.8×` more corner cutting than Profile B).
+- **Implications of the custom `17.83 px/mm` mapping (`107.685 × 60.57281 mm -> 1920 × 1080`):**
+  - On this custom `16:9` sub-area centered at `(103.03615, 60.26008)`, `1 px` equals `11.217` raw digitizer counts (`200 counts/mm / 17.83 px/mm`) — magnifying sensor noise and smoothing spatial error by **`1.887×`** relative to using the full `203.2 mm` tablet width (`9.45 px/mm`).
+  - Because `Chatter Exterminator SMOOTH` operates in `PreTransform` raw digitizer counts, **`Strength = 12`** sets the transition knee at `~10.3–13` counts (`0.052–0.065 mm` = **`0.92–1.16 px`**), tighter than the author's generic `15–16` hover setting. Stationary noise stays locked inside ~`0.08 px`, while typical intentional osu! moves (`> 0.065 mm`/report ≈ `13.8 mm/s` ≈ `246 px/s`) open cleanly (`weight = 1.0`). Similarly, millisecond-domain smoothing (`Radial Follow`, `Devocub`) or resampler corner lag converts to `1.887×` larger pixel deviations on a custom area, reinforcing why zero-delay filtering (`Profile B`) suits DTHR/flicks better than heavy smoothing.
+- **Discrepancy audit — simulated models vs. real Windows OTD `0.6.8.1` runtime:**
+  1. *Timer & lock jitter:* Simulation steps async ticks at exact `1.000 ms` intervals, whereas Windows `OpenTabletDriver.Daemon.exe` schedules `UpdateState()` via OS timers (`HPETDeltaStopwatch`) with real thread-scheduling jitter and `synchronizationObject` lock contention against USB HID reads.
+  2. *`TemporalResampler` `rpsAvg` & `t > 2.0` overrun:* Upstream `TemporalResampler.cs` initializes `rpsAvg = 200f` (slow `0.5 s` convergence toward `~211 Hz`). Furthermore, even at `Prediction Ratio = 0.0` (`frameShift = 0`), `UpdateState()` evaluates `rawT = 1 + elapsed * rpsAvg` clamped `[0, 3]` until `AsyncPositionedPipelineElement.PenIsInRange()` expires at `1.5 × reportMsAvg` (`~7.08 ms`). Any late USB interval between `4.72 ms` and `7.08 ms` temporarily steps past `t = 2.0` (`v1`) along the quadratic fit before holding. Both behaviors are replicated in [temporalResampler.ts](../scripts/host/temporalResampler.ts).
+  3. *No timeout reset in `ChatterExterminator`:* Unlike `Radial Follow` (`50 ms` reset) and `TemporalResampler` (`30 ms` reset), `ChatterExt_Smooth.cs` retains `LastPos` across pen lift-offs. Re-entry `> 0.065 mm` away (`> 1.16 px`) immediately outputs `weight = 1.0`; only landing within `< 0.065 mm` of the lift coordinate damps the very first packet.
+  4. *End-to-end display & Windows Ink stack:* `VMulti` -> `SDL3Window` -> `PenHandler` -> `Direct3D11` presentation cannot be inferred from OTD math alone.
+- **Evidence tiers (no gameplay guarantees):**
+  - *Offline benchmarks (`scripts/host/bench.ts`):* Reproducible algorithmic telemetry on synthetic trajectories and captured `WinA–D` USBPcap streams.
+  - *Runtime verification (`OpenTabletDriver.Daemon` + `Console` + `osu!lazer` `input.json`):* Confirms plugin loading, custom area/bindings preservation, preset switching, persistence, and absence of internal osu! tablet interference.
+  - *Human aiming performance:* Subjective feel across `B` vs `E` depends on player aim style and must be tested in live sessions; **no improvements in player accuracy, endurance, or PP are guaranteed or claimed.**
 
 ---
 
@@ -128,11 +143,11 @@ Pre-existing owner plugins preserved intact: `Windows Ink` (`0.5.5`), `Smooth Sc
 ### 5.2 Reproducible Presets (`presets/otd/` -> `%LocalAppData%\OpenTabletDriver\Presets\`)
 
 All five presets preserve the active area (`107.685 × 60.57281 mm` @ `(103.03615, 60.26008)`, `0°`, `16:9` locked to `1920 × 1080`), `WinInkAbsoluteMode` output mode, and all pen/aux bindings:
-- [A-stock-baseline.json](../presets/otd/A-stock-baseline.json)
-- [B-minimal-antijitter.json](../presets/otd/B-minimal-antijitter.json)
-- [C-lowlat-smoothing.json](../presets/otd/C-lowlat-smoothing.json)
-- [D-pure-resampling.json](../presets/otd/D-pure-resampling.json)
-- [E-recommended-chatter-plus-resample.json](../presets/otd/E-recommended-chatter-plus-resample.json) (**Active in `%LocalAppData%\OpenTabletDriver\settings.json`**)
+- [A-stock-baseline.json](../presets/otd/A-stock-baseline.json) (unfiltered rollback baseline)
+- [B-minimal-antijitter.json](../presets/otd/B-minimal-antijitter.json) (**Active in `%LocalAppData%\OpenTabletDriver\settings.json`**)
+- [C-lowlat-smoothing.json](../presets/otd/C-lowlat-smoothing.json) (`Radial Follow` low-latency alternative)
+- [D-pure-resampling.json](../presets/otd/D-pure-resampling.json) (`Temporal Resampler` single-plugin `PR=0.0` preset)
+- [E-recommended-chatter-plus-resample.json](../presets/otd/E-recommended-chatter-plus-resample.json) (Optional smoothness-oriented `Chatter + Temporal Resampler` alternative; filename preserved for reversible comparisons)
 
 ### 5.3 Rollback & Switching Procedure
 
@@ -150,4 +165,4 @@ All five presets preserve the active area (`107.685 × 60.57281 mm` @ `(103.0361
 - **What firmware could never safely change on `XHW-01` vs. host filters:** Firmware modifications risked permanent bricking (`K8` recovery) for modest native timing margins around `~211 Hz`, whereas host-side OTD plugins safely adapt the `211 Hz` stream to the `180 Hz` display without touching flash, bootloader, or stock `IT850B` stability.
 - **Unresolved items (not fabricated):**
   1. `https://osu.ppy.sh/community/forums/topics/2254092` could not be inspected automatically due to Cloudflare human verification.
-  2. Live osu!lazer physical optical cursor-to-photon latency across Profiles A–E remains unmeasured in-game pending owner playtesting (with osu!lazer's internal **Tablet** toggle disabled).
+  2. End-to-end physical optical stylus-to-photon latency and subjective in-game human feel between **Profile B** (active) and **Profile E** (smoothness alternative) remain unmeasured offline.
