@@ -67,6 +67,8 @@ judged exactly as hard as external ones.
 
 | P20 | Pi / DeepSeek | Stall gating | **outstanding** | best statistics of the campaign: 4 periodicity tests, a paired-control design, and it found the hover gate; corrected its own slot accounting | none found |
 
+| P23 | Pi / DeepSeek | OTD comparison | **manually stopped by owner** | — | first run got stuck in tooling and the owner stopped it and resumed the same child thread (run 2); this is an owner intervention, not a worker failure and not an automatic timeout |
+
 ---
 
 ## 2. Recurring analytical mistakes

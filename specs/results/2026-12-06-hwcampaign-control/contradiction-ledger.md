@@ -1516,3 +1516,15 @@ measured 359** — an impossible account. The corrected slot definition reproduc
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,
 no unauthorized artifact intake. Public-source research and offline analysis only.
+
+## CL-93 — P23's first run: a manual stop, not a worker failure · **recorded, nothing to resolve**
+
+The original P23 run terminated as `interrupted`. **It was stopped by the owner after the worker got stuck in
+tooling, and the same child thread was resumed** (run ordinal 2, live since 09:19:56).
+
+**This is an owner intervention, and it must not be recorded as an automatic timeout or a worker failure.**
+Distinction matters for the worker ledger, which grades reliability: a worker stopped for hanging is evidence
+about tooling friction, not about analytical reliability.
+
+**A second, duplicate brief was dispatched by the coordinator in the same window and has been cancelled** — it
+would have written the same dossier path as the resumed run. The resumed run is the live one.
