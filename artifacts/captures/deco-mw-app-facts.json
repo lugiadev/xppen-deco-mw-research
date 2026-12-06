@@ -1,0 +1,324 @@
+{
+  "schemaVersion": 1,
+  "kind": "application-static-facts",
+  "device": "XHW-01",
+  "producedBy": "scripts/fw/appFacts.ts",
+  "image": {
+    "path": "artifacts/stock/mirrors/dec-mw-it850b-dump2-f6e8eb565043.bin",
+    "sha256": "f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850",
+    "size": 131072,
+    "base": "0x8000000",
+    "trust": "verified — byte-identical to dump 1 across bootloader and application regions"
+  },
+  "vectorTable": {
+    "at": "0x8003800",
+    "usableEntries": 92,
+    "externalIrqs": 76,
+    "distinctHandlers": 22,
+    "defaultHandler": {
+      "handler": "0x800399e",
+      "slots": 43
+    },
+    "distinctNonDefaultHandlers": 21,
+    "core": [
+      {
+        "slot": 0,
+        "name": "SP",
+        "value": "0x200046c0",
+        "handler": null
+      },
+      {
+        "slot": 1,
+        "name": "Reset",
+        "value": "0x08003985",
+        "handler": "0x8003984"
+      },
+      {
+        "slot": 2,
+        "name": "NMI",
+        "value": "0x080046ef",
+        "handler": "0x80046ee"
+      },
+      {
+        "slot": 3,
+        "name": "HardFault",
+        "value": "0x08004609",
+        "handler": "0x8004608"
+      },
+      {
+        "slot": 4,
+        "name": "MemManage",
+        "value": "0x08004639",
+        "handler": "0x8004638"
+      },
+      {
+        "slot": 5,
+        "name": "BusFault",
+        "value": "0x08003e63",
+        "handler": "0x8003e62"
+      },
+      {
+        "slot": 6,
+        "name": "UsageFault",
+        "value": "0x0800654b",
+        "handler": "0x800654a"
+      },
+      {
+        "slot": 7,
+        "name": "core_7",
+        "value": "0x00000000",
+        "handler": null
+      },
+      {
+        "slot": 8,
+        "name": "core_8",
+        "value": "0x00000000",
+        "handler": null
+      },
+      {
+        "slot": 9,
+        "name": "core_9",
+        "value": "0x00000000",
+        "handler": null
+      },
+      {
+        "slot": 10,
+        "name": "core_10",
+        "value": "0x00000000",
+        "handler": null
+      },
+      {
+        "slot": 11,
+        "name": "SVCall",
+        "value": "0x080039a9",
+        "handler": "0x80039a8"
+      },
+      {
+        "slot": 12,
+        "name": "DebugMon",
+        "value": "0x08003e65",
+        "handler": "0x8003e64"
+      },
+      {
+        "slot": 13,
+        "name": "core_13",
+        "value": "0x00000000",
+        "handler": null
+      },
+      {
+        "slot": 14,
+        "name": "PendSV",
+        "value": "0x08003a15",
+        "handler": "0x8003a14"
+      },
+      {
+        "slot": 15,
+        "name": "SysTick",
+        "value": "0x08003a25",
+        "handler": "0x8003a24"
+      }
+    ]
+  },
+  "namedHandlers": {
+    "SysTick": 134232612,
+    "PendSV": 134232596,
+    "SVCall": 134232488,
+    "reset": 134232452
+  },
+  "layout": [
+    {
+      "start": "0x8000000",
+      "end": "0x800341f",
+      "bytes": 13344
+    },
+    {
+      "start": "0x8003800",
+      "end": "0x800ab07",
+      "bytes": 29448
+    },
+    {
+      "start": "0x801c000",
+      "end": "0x801c27f",
+      "bytes": 640
+    }
+  ],
+  "hidReportDescriptor": {
+    "flash": "0x800a9ff",
+    "length": 265,
+    "reportId": 9,
+    "bytes": "05010902a10185090901a1100805091901290615180d25019503750181029505810120281630093126ff7f950275108102050d093026ff0795010d4bc0c03e293c4b85013e2d9505750142193e6a033e293b12161a80451809810609381581257f404809088106050c0a38020b394b1a0689280806050719e029e7431d75019508721307191529ff26ff1675089506811ac08229b11c0709207958084209440945093c2e1a04753e0181030932c32983100902810375109501352aa48a101b6513550d46401f265057810209314688132692368102b4093045280826ff1f8142093d9c1968193b2b093e0c29e41314168220323232411304a8069c08d3b3fb0232ff00000000000000"
+  },
+  "rtxConfig": {
+    "at": "0x800a4d0",
+    "flags": 3,
+    "tickFrequencyHz": 1000,
+    "tickFrequencyRawDword": [
+      "0x800a4d4"
+    ]
+  },
+  "peripherals": [
+    {
+      "name": "USART2",
+      "base": "0x40004400",
+      "literals": [
+        "0x80050cc",
+        "0x80071a4"
+      ]
+    },
+    {
+      "name": "USART3",
+      "base": "0x40004800",
+      "literals": [
+        "0x80050d0"
+      ]
+    },
+    {
+      "name": "UART4",
+      "base": "0x40004c00",
+      "literals": [
+        "0x80050d4"
+      ]
+    },
+    {
+      "name": "UART5",
+      "base": "0x40005000",
+      "literals": [
+        "0x80050d8"
+      ]
+    },
+    {
+      "name": "EXINT",
+      "base": "0x40010400",
+      "literals": [
+        "0x8000518",
+        "0x80040f4"
+      ]
+    },
+    {
+      "name": "GPIOA",
+      "base": "0x40010800",
+      "literals": [
+        "0x800166c",
+        "0x80027dc",
+        "0x8002af8",
+        "0x8003168",
+        "0x8005820",
+        "0x8006860",
+        "0x8006b04",
+        "0x8006f54",
+        "0x8007654",
+        "0x8008748",
+        "0x8009d8c",
+        "0x800a64c",
+        "0x800a674",
+        "0x800a714"
+      ]
+    },
+    {
+      "name": "GPIOB",
+      "base": "0x40010c00",
+      "literals": [
+        "0x8006908",
+        "0x8007bf8",
+        "0x8009858",
+        "0x800a1ac",
+        "0x800a660",
+        "0x800a688",
+        "0x800a69c",
+        "0x800a6b0",
+        "0x800a6c4",
+        "0x800a6d8",
+        "0x800a6ec",
+        "0x800a700"
+      ]
+    },
+    {
+      "name": "USART1",
+      "base": "0x40013800",
+      "literals": [
+        "0x80050dc"
+      ]
+    },
+    {
+      "name": "CRM",
+      "base": "0x40021000",
+      "literals": [
+        "0x8000f14",
+        "0x8004dd4"
+      ]
+    },
+    {
+      "name": "FLASH",
+      "base": "0x40022000",
+      "literals": [
+        "0x8000f28",
+        "0x8004de8"
+      ]
+    },
+    {
+      "name": "USB?_0x50004000",
+      "base": "0x50004000",
+      "literals": [
+        "0x80050d6"
+      ]
+    },
+    {
+      "name": "SYST",
+      "base": "0xe000e010",
+      "literals": [
+        "0x8000e08",
+        "0x80026a8",
+        "0x80047c0"
+      ]
+    }
+  ],
+  "notableLiterals": {
+    "flashBase": [
+      "0x8000d19",
+      "0x8004b05",
+      "0x8004cad",
+      "0x800685e",
+      "0x8008695",
+      "0x800a64a",
+      "0x800a665",
+      "0x800a672",
+      "0x800a68d",
+      "0x800a6a1",
+      "0x800a6b5",
+      "0x800a6c9",
+      "0x800a6dd",
+      "0x800a6f1",
+      "0x800a705",
+      "0x800a712"
+    ],
+    "vidPidAsHalfwords": {
+      "note": "0x28BD:0x0936 appears as a halfword pair, not a word",
+      "find": [
+        "0x8009d40",
+        "0x800a9ac"
+      ]
+    }
+  },
+  "strings": {
+    "baobab": "see strings.tsv from scripts/fw/idaAnalyze.py",
+    "confirmedPresent": [
+      "ArteryTek",
+      "Custom HID",
+      "HID Config",
+      "HID Interface",
+      "Deco MW",
+      "RTX V5.5.3"
+    ],
+    "confirmedAbsent": [
+      "UG904",
+      "BPH0813B",
+      "AT32F415",
+      "Hanvon Ugee"
+    ]
+  },
+  "method": {
+    "disassembler": "IDA Pro 9.1, processor ARM, Thumb, load base 0x08000000",
+    "script": "scripts/fw/idaAnalyze.py",
+    "note": "IDA database and listing live under .scratch/fw/work/ and are regenerable, not archived."
+  }
+}

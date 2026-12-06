@@ -1,0 +1,21 @@
+# Nothing here is committed by accident.
+node_modules/
+
+# Session scratch and hook state.
+.scratch/
+.claude/state/
+.claude/settings.local.json
+
+# Firmware blobs never enter git. Their identity lives in artifacts/manifests/.
+artifacts/blobs/**
+!artifacts/blobs/.gitkeep
+!artifacts/blobs/README.md
+
+# Stock firmware mirrors are bytes, and bytes never enter git. The archive record is committed.
+artifacts/stock/mirrors/**
+!artifacts/stock/mirrors/.gitkeep
+
+# Editor and OS noise.
+*.bak
+*.tmp
+.DS_Store

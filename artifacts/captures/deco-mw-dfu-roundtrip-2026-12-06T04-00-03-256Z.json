@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "kind": "dfu-roundtrip",
+  "device": "XHW-01",
+  "startedAt": "2026-12-06T03:59:31.494Z",
+  "finishedAt": "2026-12-06T04:00:03.256Z",
+  "tool": ".scratch/toolIntake/extracted/xppen-tools.exe",
+  "decision": "specs/decisions/XD-05-firmware-acquisition-device-write.md",
+  "steps": [
+    {
+      "step": "preflight",
+      "runtime": [
+        {
+          "vid": "0x28bd",
+          "pid": "0x0936",
+          "product": "Deco MW",
+          "caps": {
+            "usage": 2,
+            "usagePage": 1,
+            "inputReportByteLength": 8,
+            "outputReportByteLength": 0,
+            "featureReportByteLength": 0,
+            "numberInputValueCaps": 3,
+            "numberOutputValueCaps": 0,
+            "numberFeatureValueCaps": 0
+          }
+        },
+        {
+          "vid": "0x28bd",
+          "pid": "0x0936",
+          "product": "Deco MW",
+          "caps": {
+            "usage": 2,
+            "usagePage": 1,
+            "inputReportByteLength": 8,
+            "outputReportByteLength": 0,
+            "featureReportByteLength": 0,
+            "numberInputValueCaps": 4,
+            "numberOutputValueCaps": 0,
+            "numberFeatureValueCaps": 0
+          }
+        },
+        {
+          "vid": "0x28bd",
+          "pid": "0x0936",
+          "product": "Deco MW",
+          "caps": {
+            "usage": 2,
+            "usagePage": 13,
+            "inputReportByteLength": 10,
+            "outputReportByteLength": 0,
+            "featureReportByteLength": 0,
+            "numberInputValueCaps": 5,
+            "numberOutputValueCaps": 0,
+            "numberFeatureValueCaps": 0
+          }
+        },
+        {
+          "vid": "0x28bd",
+          "pid": "0x0936",
+          "product": "Deco MW",
+          "caps": {
+            "usage": 1,
+            "usagePage": 65290,
+            "inputReportByteLength": 12,
+            "outputReportByteLength": 33,
+            "featureReportByteLength": 0,
+            "numberInputValueCaps": 1,
+            "numberOutputValueCaps": 1,
+            "numberFeatureValueCaps": 0
+          }
+        },
+        {
+          "vid": "0x28bd",
+          "pid": "0x0936",
+          "product": "Deco MW",
+          "caps": {
+            "usage": 6,
+            "usagePage": 1,
+            "inputReportByteLength": 8,
+            "outputReportByteLength": 0,
+            "featureReportByteLength": 0,
+            "numberInputValueCaps": 0,
+            "numberOutputValueCaps": 0,
+            "numberFeatureValueCaps": 0
+          }
+        }
+      ]
+    },
+    {
+      "step": "dfu",
+      "argv": [
+        "dfu",
+        "--runtime-pid",
+        "0936"
+      ],
+      "exitCode": 1,
+      "stdout": "[INFO] Runtime device: Deco MW [28BD:0936]\r\n[INFO] Identity: manufacturer=Hanvon Ugee serial=<redacted>\r\n[INFO] DFU descriptor request sent. Waiting for bootloader re-enumeration...\r\n[INFO] Runtime device did not reset; sending SET_CONFIGURATION(0) fallback...\r\n[ERROR] Runtime deconfigure fallback is not supported on Windows"
+    },
+    {
+      "step": "bootloader-detect",
+      "runtimeDisappeared": false,
+      "devices": [],
+      "recognised": false
+    },
+    {
+      "step": "recovery-not-attempted",
+      "reason": "no known XP-Pen bootloader PID enumerated; exit-dfu was not sent because the tool cannot address an unknown PID. Power cycle the tablet to return to runtime."
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-06T03:41:46.124Z",
+  "device": "XHW-01",
+  "usb": {
+    "vid": "0x28bd",
+    "pid": "0x0936"
+  },
+  "method": "SetupAPI HID interface enumeration (GUID_DEVINTERFACE_HID) + HidD_GetAttributes / HidD_GetProductString / HidD_GetManufacturerString / HidP_GetCaps with dwDesiredAccess=0. Zero HID report, feature, or output transfers. Serial read only to prove redaction (AGENTS.md R2).",
+  "interfaces": [
+    {
+      "path": "\\\\?\\hid#vid_28bd&pid_0936&mi_00&col01#8&36337a2f&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+      "vid": "0x28bd",
+      "pid": "0x0936",
+      "versionNumber": "0x0000",
+      "manufacturer": "Hanvon Ugee",
+      "product": "Deco MW",
+      "serialPresent": true,
+      "serialRedacted": true,
+      "caps": {
+        "usage": 2,
+        "usagePage": 1,
+        "inputReportByteLength": 8,
+        "outputReportByteLength": 0,
+        "featureReportByteLength": 0,
+        "numberInputValueCaps": 3,
+        "numberOutputValueCaps": 0,
+        "numberFeatureValueCaps": 0
+      }
+    },
+    {
+      "path": "\\\\?\\hid#vid_28bd&pid_0936&mi_00&col02#8&36337a2f&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+      "vid": "0x28bd",
+      "pid": "0x0936",
+      "versionNumber": "0x0000",
+      "manufacturer": "Hanvon Ugee",
+      "product": "Deco MW",
+      "serialPresent": true,
+      "serialRedacted": true,
+      "caps": {
+        "usage": 2,
+        "usagePage": 1,
+        "inputReportByteLength": 8,
+        "outputReportByteLength": 0,
+        "featureReportByteLength": 0,
+        "numberInputValueCaps": 4,
+        "numberOutputValueCaps": 0,
+        "numberFeatureValueCaps": 0
+      }
+    },
+    {
+      "path": "\\\\?\\hid#vid_28bd&pid_0936&mi_01#8&1e6fedea&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+      "vid": "0x28bd",
+      "pid": "0x0936",
+      "versionNumber": "0x0000",
+      "manufacturer": "Hanvon Ugee",
+      "product": "Deco MW",
+      "serialPresent": true,
+      "serialRedacted": true,
+      "caps": {
+        "usage": 2,
+        "usagePage": 13,
+        "inputReportByteLength": 10,
+        "outputReportByteLength": 0,
+        "featureReportByteLength": 0,
+        "numberInputValueCaps": 5,
+        "numberOutputValueCaps": 0,
+        "numberFeatureValueCaps": 0
+      }
+    },
+    {
+      "path": "\\\\?\\hid#vid_28bd&pid_0936&mi_02#8&6ac61a5&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+      "vid": "0x28bd",
+      "pid": "0x0936",
+      "versionNumber": "0x0000",
+      "manufacturer": "Hanvon Ugee",
+      "product": "Deco MW",
+      "serialPresent": true,
+      "serialRedacted": true,
+      "caps": {
+        "usage": 1,
+        "usagePage": 65290,
+        "inputReportByteLength": 12,
+        "outputReportByteLength": 33,
+        "featureReportByteLength": 0,
+        "numberInputValueCaps": 1,
+        "numberOutputValueCaps": 1,
+        "numberFeatureValueCaps": 0
+      }
+    },
+    {
+      "path": "\\\\?\\hid#vid_28bd&pid_0936&mi_00&col03#8&36337a2f&0&0002#{4d1e55b2-f16f-11cf-88cb-001111000030}\\kbd",
+      "vid": "0x28bd",
+      "pid": "0x0936",
+      "versionNumber": "0x0000",
+      "manufacturer": "Hanvon Ugee",
+      "product": "Deco MW",
+      "serialPresent": true,
+      "serialRedacted": true,
+      "caps": {
+        "usage": 6,
+        "usagePage": 1,
+        "inputReportByteLength": 8,
+        "outputReportByteLength": 0,
+        "featureReportByteLength": 0,
+        "numberInputValueCaps": 0,
+        "numberOutputValueCaps": 0,
+        "numberFeatureValueCaps": 0
+      }
+    }
+  ],
+  "vendorTool": {
+    "path": ".scratch/toolIntake/extracted/xppen-tools.exe",
+    "exitCode": 0,
+    "lines": [
+      "[INFO] Runtime device: Deco MW [28BD:0936]",
+      "[INFO] Identity: manufacturer=Hanvon Ugee serial=<redacted>",
+      "[INFO] Firmware: UG904_BPH0813B-A(AT32F415)1K (20250725(230227))"
+    ]
+  }
+}

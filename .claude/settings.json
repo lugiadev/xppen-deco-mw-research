@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "disableAllHooks": false,
+  "claudeMdExcludes": [
+    "**/.materials/**",
+    "**/specs/archive/**",
+    "**/artifacts/blobs/**",
+    "**/artifacts/captures/**",
+    "**/scripts/specs/fixtures/**"
+  ],
+  "ultracode": true,
+  "workflowSizeGuideline": "unrestricted",
+  "permissions": {
+    "allow": ["Workflow"],
+    "deny": [
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/settings.local.json)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/agents/**)",
+      "Edit(/specs/decisions/instruments/**)",
+      "Edit(/specs/CONSTITUTION.md)",
+      "Edit(/specs/INDEX.md)",
+      "Edit(//c/Users/lugiadev/.claude/settings.json)",
+      "Edit(//c/Users/lugiadev/.claude/settings.local.json)",
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.production)",
+      "Read(**/.env.development)",
+      "Bash(git checkout)",
+      "Bash(git checkout *)",
+      "Bash(git restore)",
+      "Bash(git restore *)",
+      "Bash(git reset)",
+      "Bash(git reset *)",
+      "Bash(git stash)",
+      "Bash(git stash *)",
+      "Bash(git clean)",
+      "Bash(git clean *)",
+      "Bash(git switch)",
+      "Bash(git switch *)",
+      "Bash(npm *)",
+      "Bash(npx *)",
+      "Bash(pnpm *)",
+      "Bash(yarn *)",
+      "PowerShell(git checkout)",
+      "PowerShell(git checkout *)",
+      "PowerShell(git restore)",
+      "PowerShell(git restore *)",
+      "PowerShell(git reset)",
+      "PowerShell(git reset *)",
+      "PowerShell(git stash)",
+      "PowerShell(git stash *)",
+      "PowerShell(git clean)",
+      "PowerShell(git clean *)",
+      "PowerShell(git switch)",
+      "PowerShell(git switch *)",
+      "PowerShell(npm *)",
+      "PowerShell(npx *)",
+      "PowerShell(pnpm *)",
+      "PowerShell(yarn *)",
+      "Bash(git -C * checkout *)",
+      "PowerShell(git -C * checkout *)",
+      "Bash(git -C * restore *)",
+      "PowerShell(git -C * restore *)",
+      "Bash(git -C * reset *)",
+      "PowerShell(git -C * reset *)",
+      "Bash(git -C * stash *)",
+      "PowerShell(git -C * stash *)",
+      "Bash(git -C * clean *)",
+      "PowerShell(git -C * clean *)",
+      "Bash(git -C * switch *)",
+      "PowerShell(git -C * switch *)",
+      "WebFetch",
+      "WebSearch",
+      "CronCreate",
+      "RemoteTrigger",
+      "mcp__t3-code__delegate_task",
+      "mcp__t3-code__create_threads",
+      "mcp__t3-code__t3_thread_launch",
+      "mcp__t3-code__schedule_task"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact|fork",
+        "hooks": [
+          { "type": "command", "command": "bun run \"$CLAUDE_PROJECT_DIR/.claude/hooks/coordinatorCard.ts\"", "timeout": 10 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bun run \"$CLAUDE_PROJECT_DIR/.claude/hooks/coordinatorCard.ts\"", "timeout": 10 }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bun run \"$CLAUDE_PROJECT_DIR/.claude/hooks/coordinatorCard.ts\"", "timeout": 10 }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          { "type": "command", "command": "bun run \"$CLAUDE_PROJECT_DIR/.claude/hooks/coordinatorCard.ts\"", "timeout": 10 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          { "type": "command", "command": "bun run \"$CLAUDE_PROJECT_DIR/.claude/hooks/coordinatorGuard.ts\"", "timeout": 15 }
+        ]
+      }
+    ]
+  }
+}

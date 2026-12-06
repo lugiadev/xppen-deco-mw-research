@@ -1,0 +1,12 @@
+{
+  "source": "scripts/fw/idaAnalyze.py listing of XA-f6e8eb565043 @0x08000000",
+  "extractor": "scripts/fw/callGraph.ts",
+  "functions": 450,
+  "edges": 731,
+  "directCalls": 589,
+  "tailCalls": 130,
+  "indirectResolved": 12,
+  "indirectUnresolved": 26,
+  "svcUsers": 11,
+  "note": "450 of 660 funcs.tsv rows; the missing 210 are vector-table stubs with no listing body"
+}

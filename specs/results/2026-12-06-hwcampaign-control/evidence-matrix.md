@@ -1,0 +1,131 @@
+---
+id: XPD-RES-2026-12-06-hwcampaign-evidence
+kind: research
+title: "Consolidated evidence matrix — claim, grade, source, limitations"
+scope: [firmware, transport, hardware, report-rate]
+lifecycle: active
+reviewed: 2026-12-06
+date: 2026-12-06
+baseline: XA-f6e8eb565043
+evidence:
+  - "static: specs/results/2026-12-06-hwcampaign-control/README.md"
+---
+
+# Consolidated evidence matrix
+
+Claim × grade × source. Grades: **V** verified (measured or read from disassembly, arithmetic closed),
+**I** inference, **E** estimate from a model, **U** unknown.
+
+Sort order is by how much of the campaign's conclusion rests on the row.
+
+| # | Claim | Value | Grade | Source | Limitations |
+|---|---|---|---|---|---|
+| 1 | Report emission rate | ~211 Hz (182–211 across windows) | V | P1 captures, `parseUsbpcap.ts` | host-side capture; see CL-13 |
+| 2 | Emission period | 4.77 ms mean, gaps quantised 4/5/6 ms | V | P1 captures | quantised by the host frame clock |
+| 3 | Bit-time budget at 19200 | 91.6 bits vs 90 for a 9-byte frame | V | arithmetic on (2) | assumes 9-byte frames |
+| 4 | Duplicate reports | 79.3 / 2.5 / 0.2 / 31.9 % | V | P1 captures | motion-dependent |
+| 5 | Distinct-data rate | 43.55–205.48 Hz | V | P1 captures | not a sample count |
+| 6 | Reports arrive on | EP `0x83` = `MI_02` | V | P1 captures | — |
+| 7 | `bInterval` | 1/1/1/20 ms | V | decompressed `.data`; 2 independent decompressors | — |
+| 8 | USART2 rate at pen-open | 19200 8N1 | V | `MOV.W R1,#0x4B00` @ `0x08007614` | — |
+| 9 | USART default rate | 115200 both channels | V | decompressed `.data` | — |
+| 10 | Flow control | none, HW or SW, either channel | V | CR3 mask `~0x300` vs `cfg+0xC = 0`; pins spent elsewhere | — |
+| 11 | Rate/mode command to digitiser | none exists | V | full protocol decode (W3) | **does not prove the digitiser lacks modes** |
+| 12 | Digitiser receives per session | 31-byte `HW08` blob + one `0x5F` byte | V | W4 | — |
+| 13 | Core clock | 72 MHz / APB1 36 | V | `SystemInit` write decoded against `SystemCoreClockUpdate` | — |
+| 14 | Kernel / threads | RTX5 V5.5.3, 1 kHz, one thread + 3 timers | V | disassembly | — |
+| 15 | Initialised data | LZ-compressed, 721→1160 B | V | `scatterLoad.ts` | — |
+| 16 | EXINT handler table | never written, `.bss` | V | 3 instruments agree (W5) | — |
+| 17 | Per-frame compute | ~750 cycles of 337,500 (0.22 %) | E | instruction-count estimate | count-based, not measured |
+| 18 | 19200 is a shared clock owned by the digitiser | — | **I** | H-K reasoning | **assumption about auto-baud** |
+| 19 | Digitiser native rate | unknown | U | — | the whole question |
+| 20 | Whether 200+ Hz is native (class-wide) | unknown | U | W11/W13 pending | — |
+| 21 | Controller identity | unknown | U | W7/W12/W13/W14/W17 pending | — |
+
+## What the matrix says
+
+Three of the four claims that most constrain the conclusion are **V**. The one that decides it — the
+digitiser's own capability — is **U**, and no amount of further reading of the firmware image will move
+it. That is the shape of the campaign: solid on the MCU side, empty on the panel side, and the empty side
+is where the ceiling lives.
+
+| 22 | Range CRC is a working oracle | valid for `len <= 0xFFFF`; 128 KiB needs 32 queries | V | W6 disassembly of `sub_80025AC` + `LDRH.W` length parse | — |
+| 23 | CRC algorithm | CRC-16/CCITT, poly 0x1021, init 0, no reflect, no final XOR | V | firmware table at `0x0800324A`; reproduced here over both dumps | — |
+| 24 | Read-out protection | **unobservable** by this bootloader — no `FLASH_OBR`, no option-byte read | V | complete FPEC literal set is `0x40022000, 04, 0c, 10` | "RDP unmeasured" cannot be closed this way |
+| 25 | Bootloader digitiser interface | **none** — no USART, SPI, I2C, ADC, or timer but SysTick | V | peripheral scan of the 12.4 KiB image | — |
+| 26 | Silicon / vendor strings | present, UTF-16, in decompressed bootloader data | V | `0x20000068` | — |
+| 27 | "IC 902" | absent from the device entirely; tool-side label | V | literal + decompressed scan, min length 4 | — |
+| 28 | Boot gate | stack-pointer plausibility test only; no signature or version check | V | `sub_8002710` | — |
+| 29 | Boot-state store at risk | `0x0801C000` lies inside the 111-page erase window | V | W6 | — |
+
+| 30 | Digitiser controller | **Hanvon Pentech HW0868** | **I** | W8: `HW08` init literal + documented envelope + sibling exclusion | **not physically confirmed** |
+| 31 | Controller documented max rate | **220 dots/s** | I | vendor documentation for HW0868 | vendor claim; part unconfirmed |
+| 32 | Measured / controller max | **95.9 %** | V | 210.91 / 220 | depends on row 30 being right |
+| 33 | Measured / 9-byte wire max | **98.9 %** | V | 210.91 / 213.33 | — |
+| 34 | Frame size | **9 bytes or fewer** | V | window B: 2466 distinct in 12 s > 2304 (10-byte cap) | — |
+| 35 | Payload encoding | Wacom ISDV4 / W8001, bit-identical | I | W7 driver cross-match | family match, not identity |
+| 36 | Coordinate space | Hanwang Art Master (`0x5750`/`0x3692`) | I | W7 vs `hanwang.c` | X within 0.03 % |
+| 37 | Report byte 1 | type code (`0xC0` OOR, `0xF2` idle) | V | firmware + OTD agree | — |
+| 38 | Bytes 6..7 | **pressure**, 15-bit | V | OTD masks `& 0x1FFF` at that offset | — |
+| 39 | Internal resolution | **110.0 counts/mm** (2794 LPI) | V | `22352/203.2`, `13970/127` | — |
+| 40 | FCC coverage | `2AKDT-IT1060B` lists `IT850B` as a series model | V | W8 via `r.jina.ai` fronting `fccid.io` | schematics confidential |
+
+| 41 | Wire is 99 % utilised | 210.91 / 213.33 | V | captures + arithmetic | — |
+| 42 | Transmission rate ≠ acquisition rate | — | V | structural argument (CL-22) | destroys H-K's strong form |
+| 43 | Controller **scan** rate | **unknown** | U | no source distinguishes scan from transmit | the central open question |
+| 44 | "220 dots/s" means scan or transmit? | unknown | U | vendor doc ambiguous | — |
+| 45 | Host-side latency lever | potentially large, unexplored | U | W10 ranking E1 first | — |
+
+| 46 | Independent recomputation | **confirms** all rates and duplicate fractions | V | W16 with its own parser, no prior numbers | — |
+| 47 | Endpoints carrying traffic | **only `0x83`**; `0x81`/`0x82`/`0x03` received no URBs | V | W16, 9 677 completions | — |
+| 48 | Delivery quantisation | 1 ms frame; residual p99 80 µs; nothing < 892 µs | V | W16 modulo-1 ms analysis | rules out 125 µs microframe |
+| 49 | Host as bottleneck | **no** — 2 URBs alternating, 12 µs re-arm | V | W16 | — |
+| 50 | Sequence counter in frames | **none exists** | V | `+1 mod 256` census, 448 fwd / 519 back | missing-sample claims are delivery-only |
+| 51 | Emission rate is constant | **false** — 182–211 Hz, drifts within windows | V | W16 bucket analysis | breaks the fixed-ceiling story |
+| 52 | Convergence (95.9 %/98.9 %) | **holds for A and B only** | V | window C is 83 %/85 % | does not generalise |
+
+| 53 | Shared-clock claim | **withdrawn** — two independent adversarial reviews | V | W9 (xhigh) and W10 (max), separate framings, same verdict | was H-K |
+| 54 | What the captures measure | **host USB completions**, not device emissions | V | W9 | bounds every inference from them |
+| 55 | Duplicates support | host-visible repetition only — not distinct emissions | V | W9 | report count ≠ sample count |
+| 56 | Project commits | **zero.** `master` unborn; 82 commits are T3 checkpoint refs | V | `git rev-parse`, `git for-each-ref` | research record is working-tree only |
+
+| 57 | Buffer alternation as an explanation for distinct counts | **no** — lag-2 repeats fall below lag-1 in every window; C has zero | V | direct measurement, all four captures | closes the loophole in CL-18 |
+| 58 | Actual USART2 baud | **exactly 19200** (BRR 117.1875 against 2.25 MHz) | V | `sub_8004FAC` arithmetic | no slack for a hidden higher rate |
+| 59 | Frame size | **9 bytes or fewer** | V | CL-29 | refutes W15's 10-byte model |
+| 60 | Firmware-side optimisation value | **0.00–0.02 Hz** | E | W15 sensitivity sweep | model-based, but agrees with all static findings |
+| 61 | Saturation point | the wire, 192.00 frames/s at 10 B / 213.33 at 9 B | E | W15 | — |
+| 62 | Loss mode | depends on overrun policy: none / backlog / framing desync | E | W15 | — |
+
+| 63 | FCC grantee `2AKDT` | XPPEN Technology CO. (FRN 0026040436); manufacturer Hanvon Ugee | V | W17 | — |
+| 64 | `2AKDT-IT1060C` | **does not exist** | V | W17 | earlier premise wrong |
+| 65 | `IT850B` FCC coverage | family model under `2AKDT-IT1060B` and `-IT1060B-C` | V | W17 | — |
+| 66 | US schematics / block diagrams | **long-term confidential** — not public, not obtainable | V | W17 | controller will not be named by FCC |
+| 67 | Japan MIC/TELEC records | exist for both, list `IT850B`, include internal photos | V | W17 retrieval | **images lost, route now 403** |
+| 68 | Internal photo chip marking | **unread** | U | OCR failed; images not persisted | the last public hope for H-R |
+| 69 | Non-US certification index | SRRC `26J99VP16744`; KC `R-R-UG5-IT850B`; EU RED DoC | V | W17 | metadata only |
+
+| 70 | Hanvon HW08xx UART interface rate | **19200 8N1**, documented for the family | I | W14, external datasheets | external claim, not verified on this disk |
+| 71 | Origin of the 19200 setting | family interface standard, not an authoring choice | I | CL-34 | third line of support for H-R |
+| 72 | Is it a Wacom clone? | **no** — layout, dispatch, tilt and command set all differ | V | W14 vs W7 driver match | shares packing style only |
+| 73 | Documented rate/mode command for HW08xx | none in public specs | I | W14 | absence in docs is not absence in silicon |
+| 74 | Public HWTP-070-H1-S1 frame format | 7-byte, non-tilt | I | W14 | does not cover the 58-case form |
+
+| 75 | AT32F415 auto-baud | **not supported** — no ABREN, fixed 16x oversampling divider | V | W12, RM Ch.14 + at32f415_usart.h | the last gap in the shared-clock inference |
+| 76 | Baud change outcome | **desynchronises the link**, does not accelerate it | I | CL-37 | assumes the panel also cannot adapt |
+| 77 | 19200 as family rate | confirmed by two independent external sources | I | W14 and W12, no contact | external, not read on disk |
+| 78 | Selectable sample rate in HW08xx | none documented | I | W12 full candidate table | absence in docs is not absence in silicon |
+| 79 | Native rate for this class | 200-220 Hz typical; Wacom 240-300 | I | W11 | sourced survey |
+| 80 | IT850B position in class | 96 % of 220 dots/s; Intuos Pro level | V | arithmetic on rows 30, 31, 51 | depends on H-R |
+| 81 | Marketing rates above 250 Hz | frequently interpolated or smoothed | I | W11: Huion L310, H420X, Veikk | changes the success criterion |
+
+| 82 | Architecture of fast XP-Pen models | **single-chip IC901/IC902/IC903, no UART hop** | V | W13 sibling survey | the decisive structural fact |
+| 83 | IT850B architecture | **dual-chip**: AT32F415 + HW08xx over 19200 | V | W8 + firmware | the slower tier |
+| 84 | Community-firmware ceilings | 340 Hz (Mini 7), 330 Hz (Fun XS), 500 Hz (01 V3) — all single-chip | I | W13 | stock is 200-266 even there |
+| 85 | Vendor sold-rate for Deco MW | 200 RPS claimed; measured 182-211 Hz | V | W13 + captures | device meets or slightly exceeds its claim |
+| 86 | Vendor distinction report vs sample rate | **not distinguished** on either language site | V | W13 | violates our own R10 if relied on |
+| 87 | Community project caveat | `Sayrix/xppen-firmware`: its rates are scan cadence, not USB delivery | V | W13 | a real resource for future work |
+
+## What this does not grant
+
+No device interaction, no firmware write, no flashing, no protection change, no hardware modification,
+no unauthorized artifact intake. Public-source research and offline analysis only.

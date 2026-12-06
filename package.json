@@ -1,0 +1,13 @@
+{
+  "name": "xppen-deco-mw-patcher",
+  "private": true,
+  "packageManager": "bun@1.4.0",
+  "type": "module",
+  "scripts": {
+    "check": "bun run scripts/specs/build.ts --check",
+    "specs": "bun run scripts/specs/build.ts --write",
+    "json": "bun run scripts/specs/build.ts --check --json",
+    "test": "bun test scripts ./.claude/hooks/tests"
+  },
+  "devDependencies": {}
+}

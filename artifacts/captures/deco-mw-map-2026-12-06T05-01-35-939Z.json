@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "kind": "firmware-map-and-second-read",
+  "device": "XHW-01",
+  "decision": "specs/decisions/XD-07-firmware-map-and-second-read.md",
+  "startedAt": "2026-12-06T05:01:35.939Z",
+  "finishedAt": "2026-12-06T05:12:40.000Z",
+  "tool": ".scratch/toolIntake/extracted/xppen-tools.exe",
+  "reconstructed": true,
+  "reconstructedNote": "scripts/acq/mapFirmware.ts threw a ReferenceError while preserving the second dump and exited before writing its own capture. This file was rebuilt by hand from the console output of that run. Every line below is copied verbatim from the terminal, not regenerated.",
+  "defect": "scripts/acq/mapFirmware.ts:196 referenced `f` outside its block scope. Fixed after this run; the second-dump file itself was written correctly before the throw and has been preserved as sha256 f6e8eb565043.",
+  "steps": [
+    {
+      "step": "preflight",
+      "runtimeInterfaces": 5
+    },
+    {
+      "step": "transition",
+      "method": "HidD_GetIndexedString(MI_00, 0xC8)",
+      "ok": false,
+      "lastError": 31
+    },
+    {
+      "step": "bootloader-detect",
+      "pid": "0x28bd:0xfff1",
+      "interfaces": 2
+    },
+    {
+      "step": "info",
+      "argv": ["info", "--pid", "FFF1"],
+      "out": "[INFO] Bootloader: Boot Loader [28BD:FFF1], IC 902, framed\n[INFO] Boot state: ready (status 0x01, state 0x00)\n[INFO] HID: interface 1, usage FF00:0001, reports in=64 B / out=64 B\n[INFO] Runtime VID:PID: BF28:3112\n[INFO] Persistent boot state: 488249689 (unknown)\n[INFO] Flash size: 128 KiB\n[INFO] Flash range: 0x08000000 .. 0x0801FFFF\n[INFO] Boot region: 0x08000000 .. 0x080037FF\n[INFO] Application region: 0x08003800 .. 0x0801FFFF\n[INFO] Application SP: 0x200046C0 (valid)\n[INFO] Application reset: 0x08003985 (valid)"
+    },
+    {
+      "step": "map",
+      "argv": ["map", "0x08000000", "0x40000", "0x1000", "--pid", "FFF1"],
+      "code": 1,
+      "out": "[INFO] Bootloader: Boot Loader [28BD:FFF1], IC 902, framed",
+      "err": "[ERROR] Memory range is outside the known mapped regions. Use --unsafe-memory"
+    },
+    {
+      "step": "read-above-main",
+      "argv": ["read", "0x08020000", "0x20000", "--pid", "FFF1", "-o", "above-main.bin"],
+      "code": 1,
+      "out": "[INFO] Bootloader: Boot Loader [28BD:FFF1], IC 902, framed",
+      "note": "no bytes produced; the 256 KiB hypothesis is refused by the device's own mapped-region list"
+    },
+    {
+      "step": "dump-second",
+      "code": 3,
+      "out": "[INFO] Bootloader: Boot Loader [28BD:FFF1], IC 902, framed\n[INFO] Device: Hanvon Ugee Boot Loader [28BD:FFF1, MI_01, usage FF00:0001, 64/64 byte HID, Windows HID]\n[INFO] Boot status/state: 1/0\n[INFO] Boot state: 488249689 (unknown)\n[INFO] Flash: 128 KiB, 0x08000000 .. 0x0801FFFF\n[INFO] Region: main 0x08000000 .. 0x0801FFFF (131072 bytes)\n[INFO] Local CRC16/XMODEM: 0x50E5\n[INFO] Device range CRC:    0x0000"
+    },
+    {
+      "step": "exit-dfu",
+      "attempts": 0,
+      "note": "never reached: the script threw after the dump. The device self-exited to runtime unaided, third observed occurrence."
+    }
+  ],
+  "comparison": {
+    "first": {
+      "file": "artifacts/blobs/deco-mw/ic902-main-e9f12ebab458.bin",
+      "sha256": "e9f12ebab458f6a219203f3378b8b728d1976fda791cdbfc73e78b99672711cd",
+      "localCrc16Xmodem": "0x86FF",
+      "toolVerified": false
+    },
+    "second": {
+      "file": "artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin",
+      "sha256": "f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850",
+      "localCrc16Xmodem": "0x50E5",
+      "toolVerified": false
+    },
+    "differingBytes": 128,
+    "totalBytes": 131072,
+    "differingPercent": 0.1,
+    "firstDifference": "0x1C1DE",
+    "byRegion": [
+      { "name": "boot", "start": "0x000000", "end": "0x003800", "diffs": 0 },
+      { "name": "application", "start": "0x003800", "end": "0x00B000", "diffs": 0 },
+      { "name": "settings", "start": "0x01C000", "end": "0x01C200", "diffs": 2 },
+      { "name": "settings-tail", "start": "0x01C200", "end": "0x01C280", "diffs": 126 }
+    ]
+  }
+}
