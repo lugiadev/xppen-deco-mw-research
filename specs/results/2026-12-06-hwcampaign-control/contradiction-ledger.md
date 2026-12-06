@@ -1774,3 +1774,53 @@ correct result along with a wrong derivation — and does not inherit the wrong 
 - **DMA and bare-metal move CPU, not bytes.** DMA saves 0.12 pp of a 99.4 %-idle core and needs an IDLE-line
   harvest; a half-buffer harvest costs **+66.7 ms** of latency because latency = buffer bytes / 1920 B/s.
   Bare-metal saves 0.28 pp and the pen path was never on RTX, so output is bit-identical.
+
+## CL-107 — Mechanism (b) is REFUTED, and every resync parser recovers ZERO · **resolved, builds cancelled**
+
+This is the most consequential negative of the campaign, and it arrives just in time to prevent a wasted build.
+
+**Eight parsers were run against 43,000 injected character drops.**
+
+| Parser | Quiet fill (free bits 0) | Loud fill (free bits 1) |
+|---|---:|---:|
+| P0 stock | 1.8919 lost / 0.8919 phantom | 15.1315 lost |
+| P1 scan-forward | 1.8919 — **zero gain** | 16.3630 |
+| P2 header-validated | 1.8919 — **zero gain** | **1.9048** |
+| P3 ring-occupancy | 1.8919 — **zero gain** | 16.3630 |
+| P4 budgeted | 1.8919 — **zero gain** | 16.3630 |
+| P5 anchored | **1.0000 / 0.0000** | 24.9354 (goes blind) |
+
+**P1–P4 recover zero reports, to four decimal places — not "few", zero.** The ring never holds more than 10
+bytes on any stream, so **discard policy is irrelevant**; only *when a frame ends* pays. P5's gain is 47.1 % of
+the *data* loss and **0 % of the visible gaps**, because stock already loses exactly one slot and fills the slot
+before it with a wrong coordinate, while a perfect parser loses the same slot and fills nothing.
+
+### Mechanism (b) is dead
+
+"The panel lost a character and the parser resynchronised" fits the arithmetic (0.83 %/char → 181 lost
+characters → 181 holes) and fits the one-slot signature (cost is exactly 1.0000 visible slots at all ten byte
+positions). **It dies on two independent grounds:**
+
+1. **Shape.** A memoryless channel predicts `P(empty | prev empty) = 0.02`. Measured is **0.50**. The channel is
+   **anti-clustered by a factor of 26**, and the parser holds no cross-frame state that could produce that.
+2. **Hole length.** The model produces 290 one-slot holes and 7 longer. Window C has **109 and 72** — including a
+   **25-slot hole** a cost-1 event cannot construct.
+
+### What replaces it: a suppression state with ~14 ms relaxation
+
+Feeding the measured hazard back in reproduces **40–45 % of holes at k ≥ 3** against a measured **39.8 %**.
+This converges exactly with P20's independent finding of a **~14 ms recovery transient** and its hazard curve
+`0.494 / 0.341 / 0.225 / 0.086 / 0.032`.
+
+**So the loss is a recoverable-looking state, not a corrupted character.** Something enters a suppressed
+condition and relaxes out of it in ~14 ms.
+
+### Consequence for the implementation sprint
+
+| Build | Decision |
+|---|---|
+| **`counters`** | **unchanged — still the right build.** It is what distinguishes the two mechanisms from the host |
+| **Build B (`resync`)** | **CANCELLED.** Its entire justification was "mechanism (b) is firmware-fixable". Mechanism (b) is refuted, and five of eight resync variants recover exactly zero. Shipping it would add complexity and risk for no measured gain |
+
+**This is the negative that saved the sprint.** A patch had been designed, simulated and queued on a premise
+that turned out to be false.

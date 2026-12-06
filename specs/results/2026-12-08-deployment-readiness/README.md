@@ -160,6 +160,31 @@ instrumentation and nothing else — the smallest change that produces new infor
 
 ---
 
+## 7. UPDATE — Build B cancelled on evidence (A2)
+
+A parser study landed after this report and **cancels Build B**.
+
+| Parser variant | Reports recovered |
+|---|---:|
+| scan-forward (P1) | **zero** |
+| header-validated (P2) | **zero** |
+| ring-occupancy (P3) | **zero** |
+| budgeted (P4) | **zero** |
+| anchored (P5) | 47.1 % of data loss, **0 % of visible gaps** |
+
+The ring never holds more than 10 bytes on any stream, so **discard policy is irrelevant**; only *when a frame
+ends* pays. And "the panel lost a character" is refuted independently: a memoryless channel predicts
+`P(empty | prev empty) = 0.02` against a measured **0.50**, and the model cannot construct window C's
+**25-slot holes**.
+
+**What replaces it:** a suppression state with **~14 ms relaxation**, which reproduces 40–45 % of holes at
+k ≥ 3 against a measured 39.8 % — converging exactly with P20's independent hazard curve.
+
+**So `counters` remains the only build in v0.1, and it is the right one.** The loss is a state, not a corrupt
+character, and `Δwaste` is what will show whether the MCU observes bytes during a gap.
+
+---
+
 ## What this does not grant
 
 No flashing, no device write, no protection modification, no out-of-spec clock operation, no hardware
