@@ -189,6 +189,14 @@ is where the ceiling lives.
 | 143 | Pass-through payload | **25 usable bytes**, not 32; single-slot, deferred, lossy | V | P18 | CL-73 corrects CL-62 |
 | 144 | `sub_8008B68` call sites | **two** (B2 02 and 0xCC), not one | V | P18 | corrects P9 |
 
+| 145 | Today's per-report compute | **642 cycles = 0.189 %** of a 4.716 ms frame | V | P22, derived from instruction counts | replaces my ~750-cycle estimate |
+| 146 | Resampler cost | lerp 38-53 cy, cubic 87 cy, extrap 44-58 cy | E | P22 | ~0.01-0.03 % of a frame |
+| 147 | Resampling capacity | RAM 72 B of 14,656 free; flash <=900 B of 70,904 free | V | P22 | two orders of magnitude spare |
+| 148 | **FPU enabled** | **NO** - zero VFP mnemonics in 16,912 lines; no 0xE000ED88 write | V | P22 | **corrects my 'hardware FPU' assumption** |
+| 149 | Flash wait states | **2**, prefetch on (FLASH_ACR = 0x12 at 0x08004D66) | V | P22 | the unbounded factor, carried as 1-3x |
+| 150 | Bootloader app-CRC check | **none** - SP plausibility test only at sub_8002710 | V | W6, CL-77 | P22's open risk closed |
+| 151 | 1 kHz osTimer placement | builds a 2nd 1 kHz, 60-550 ppm drift, 1 frame lost/doubled per 2-15 s | E | P22 | silent failure; wrong placement |
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

@@ -248,8 +248,10 @@ export function runLengths(w: Window): { runs: number[]; isolated: number; maxRu
 		byK.set(s.k, (byK.get(s.k) ?? 0) + 1);
 		const next = st[i + 1];
 		cur++;
-		// adjacent means the next hole starts at or before this hole's closing slot
-		if (!next || next.onsetSlot > s.onsetSlot + s.missing) {
+		// adjacent: the next hole opens on the very slot after this hole's closing report, i.e. one
+		// delivered report separates them. A device that had switched to a longer period would chain
+		// these; a device that skips slots leaves single holes.
+		if (!next || next.onsetSlot !== s.onsetSlot + s.k) {
 			runs.push(cur);
 			cur = 0;
 		}

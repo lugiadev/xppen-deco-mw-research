@@ -104,6 +104,10 @@ success criterion changes.
 | **H-AS** | `M` can be used as a 256-value oracle on panel byte 8 | **live** | each value gets one echo/silent answer | expensive per bit; dead pen on reject |
 | **H-AT** | `M` is a wire-rate lever | **refuted** | only baud write is `0x4B00` and never revisited | CL-71 |
 
+| **H-AU** | firmware resampling fits the AT32F415 | **supported** | every capacity closes by 2 orders of magnitude | P22 |
+| **H-AV** | a resampler placed in IRQ 67 is correct and one on a 1 kHz timer is silently wrong | **supported** | emit clock must be the poll clock | P22 |
+| **H-AW** | the busy gate could halve a 1 kHz resampled rate to 500 Hz | **live, device-only** | whether the class callback fires per service or per poll | CL-78 |
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

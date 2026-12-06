@@ -120,8 +120,8 @@ Who reaches `sub_8007604`? One branch of the main loop:
 08006648  BLMI  sub_8007604
 ```
 
-and the only producer of `0x20000000` (bit 29 of that word) is the HID output-report dispatcher
-`sub_800A29C` at `0x0800A370`:
+and `0x20000000` (bit 29 of that word) is produced only by the HID output-report dispatcher
+`sub_800A29C`, in two of its arms. The `0xCC` arm:
 
 ```
 0800a30a  CMP R1,#0xCC ; BEQ 0x0800A370
@@ -132,10 +132,10 @@ and the only producer of `0x20000000` (bit 29 of that word) is the HID output-re
 ```
 
 `sub_800A29C` is the callback registered at `0x08006BC8`; it requires `report[0] == 2` and dispatches
-on `report[1]`. Bit 29 has exactly two producers in the image, both host HID output reports on the
-same dispatcher: command `0xCC` (`0x0800A370`), and command `0xB2` whose payload begins `02 xx`
-(`sub_800A29C` → `sub_8008754` at `0x0800A32C` → `0x08008768`, with `xx` stored in `ctx[6]`).
-**19200 is reachable only from a host report, never from the panel and never at boot.** **verified**
+on `report[1]`. The second arm is command `0xB2` whose payload begins `02 xx`
+(`sub_800A29C` → `sub_8008754` at `0x0800A32C` → flag set at `0x08008768`, with `xx` stored in
+`ctx[6]`). **19200 is reachable only from a host report, never from the panel and never at boot.**
+**verified**
 
 ### 2.3 Consequence
 
@@ -143,7 +143,7 @@ The 19200 is real, demanded, and correctly computed — but it belongs to the ho
 to the port the pen frames arrive on. The run path opens the port from `0x0001C200`. Nothing in the
 image restores 115200 after that re-open because nothing needs to: `0x20000000` is RAM and the scatter
 load reloads the image at every boot (entry `{src 0x0800A830, dst 0x20000000, len 0x488}` in the table
-at `0x0800A810`). A `0xCC` session leaves the MCU at 19200 with `ctx[0] = 1` until power is cycled.
+at `0x0800A810`). A re-open session leaves the MCU at 19200 with `ctx[0] = 1` until power is cycled.
 **inference, from the two facts above**
 
 And the re-open cannot have been in force during windows A–D: it forces `ctx[0] = 1`, and while
@@ -178,7 +178,7 @@ problem — the premise "this is the run configuration" was.
 
 ### 3.2 The budget table
 
-A `brute-force` consequence of the parser: `sub_800990C` is invoked once per received byte, and every
+A mechanical consequence of the parser: `sub_800990C` is invoked once per received byte, and every
 invocation that does not return early ends in `sub_8007108(1)` — `count = 0` plus a 256-byte zero fill.
 The dispatch gate is `0x080099D8`:
 
@@ -206,7 +206,10 @@ exactly ten received bytes, always**, whatever the frame on the wire is.
 
 The header itself settles it: a 10-byte frame at 19200 takes **5.208 ms** and cannot be produced faster
 than one per 5.208 ms, while the host receives one every 4.74 ms. The device cannot report a frame it
-has not finished receiving. At 115200 the frame occupies 868 µs of a 4.74 ms period — comfortable.
+has not finished receiving. There is no receiver-side loophole either: a USART clocked at 19200 spends
+520 µs of its own bit clock assembling one 8N1 character, so it hands the parser at most 1 920 B/s
+whatever the line is doing — a faster sender does not yield more characters, it yields garbage ones at
+the same 1 920 B/s. At 115200 the frame occupies 868 µs of a 4.74 ms period — comfortable.
 **verified**
 
 ---
@@ -232,8 +235,10 @@ stale" hypothesis is dead on the code, not on the measurement. **verified**
 ### 4.2 The residue test, corrected for the mode-4 transform
 
 The earlier pass compared `X & 3` / `Y & 3` of the **USB report** against the prediction "all zero".
-That is not what the report carries. The live mode is 4 (report ID 2), and `sub_80069A8` at
-`0x080069DC`–`0x080069F4` rewrites the coordinates before the report leaves the firmware:
+That is not what the report carries. Every captured report has ID 2, which only the mode-4 arm of
+`sub_80069A8` produces, and that arm at `0x080069DC`–`0x080069F4` rewrites the coordinates before the
+report leaves the firmware (**inference from the report ID; the test below is run both ways so the
+conclusion does not depend on it**):
 
 ```
 X' = X * 0x9EC0 / 0x5750   = X * 40640 / 22352   (= 1.81818…)
@@ -259,17 +264,18 @@ measurement, in both branches.** The earlier conclusion was right; its arithmeti
 byte `(buf[9] >> 2 & 3) | (buf[2] << 2)` — 7 bits from `buf[1]`, 7 from `buf[2]`, **2 from `buf[9]`**.
 `Y` is the same shape with `buf[3]`, `buf[4]` and `buf[9] & 3` at `0x08009AC4`. `buf[9]` also supplies
 the contact latch (bit 4) and the button field (bits 5–6) at `0x08009B42`. A 9-byte frame would have
-no source for six bits of the report. **verified**
+no source for seven bits of the report (X low 2, Y low 2, contact 1, buttons 2). **verified**
 
 ---
 
 ## 5. Claim 3 — frame-locked, checked from both ends
 
 Producer side. `sub_80069A8` — the function that builds the 12-byte report ID 2 — has **one** caller
-in the image, `0x08009B5E`, inside `sub_800990C`. The other `sub_8006934` call sites are
-`0x0800692E`/`0x0800699E` (the feature-report builder `sub_8006962`) and `0x0800996A`/`0x0800998E`
-(the handshake reply, which only runs while `ctx[0] != 0`). No timer, no periodic task and no USB
-completion path calls any of them. **verified**
+in the image, `0x08009B5E`, inside `sub_800990C`. The other three `sub_8006934` call sites are
+`0x0800692E` (in `sub_8006910`, the `F2 02 …` status frame, whose only caller is the main loop at
+`0x080066D2`), `0x0800699E` (in `sub_8006962`, the `06`/`F0 02` feature frame, whose only caller is
+`0x08007B76` in the bridge loop), and `0x0800996A`/`0x0800998E` (the handshake reply, reachable only
+while `ctx[0] != 0`). None of those four is periodic and none is a USB completion callback. **verified**
 
 Consumer side. `sub_8006934` hands the report to one of two transports, never both:
 
@@ -279,13 +285,14 @@ Consumer side. `sub_8006934` hands the report to one of two transports, never bo
   pushed into that link's TX ring at `0x200003CC` by `sub_8009D44`.
 
 Neither transport re-sends on its own: the USART3 writer has no retry, no NAK handling and no timer,
-and the ring is advance-on-write. A report can be **lost** (the capture shows 2 534 reports for
-~2 547 panel slots in A), never duplicated from this side. **inference, from the absence of a retry
-path and from `2 466` distinct of `2 531` in B**
+and the ring is advance-on-write. A report can be **lost** (the slot model in
+`XPD-RES-2026-12-06-p3-motion-degradation` gives 2 547 slots for window A against 2 534 delivered),
+never duplicated from this side. **inference, from the absence of a retry path and from `2 466`
+distinct of `2 531` in B**
 
-That is the honest form of claim 3: **one host report per parsed frame, never more.** It is the "never
-more" half that the rate argument needs, and the "one frame lost in ~180" half is what the ≤ signs
-below account for.
+That is the honest form of claim 3: **one host report per parsed frame, never more.** The "never more"
+half is what the rate argument needs; the "~13 frames in 2 547 never arrived" half is a loss term the
+arithmetic already absorbs.
 
 ---
 
@@ -356,10 +363,10 @@ premise above is `verified`**
 
 Two things in this record are inference rather than bytes:
 
-1. That the `0xCC` path never ran during windows A–D. The evidence is indirect: the USBPcap files
-   contain **only** EP 0x83 IN completions (2 534 URBs, no control transfers at all), so the host's
-   vendor commands are not in the capture; and a `0xCC` session would leave `ctx[0] = 1`, which makes
-   the 58-case dispatch unreachable and would produce no pen reports at all.
+1. That the `0xCC` / `0xB2 02 xx` path never ran during windows A–D. The evidence is indirect: the
+   USBPcap files contain **only** EP 0x83 IN completions (2 534 URBs, no control transfers at all), so
+   the host's vendor commands are not in the capture; and a re-open would leave `ctx[0] = 1`, which
+   makes the 58-case dispatch unreachable and would produce no pen reports at all.
 2. That the report really passes through the mode-4 transform (§4.2 shows the conclusion does not
    depend on it, but the exact raw residue counts do).
 

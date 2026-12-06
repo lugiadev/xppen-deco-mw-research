@@ -126,15 +126,18 @@ export function fitPeriod(reps: Rep[]): number {
 	return b;
 }
 
-/** Slot ordinal per report; distinct-count gives the number of slots the window spans. */
+/**
+ * Slot ordinal per report, accumulated integral of `round(dt / b)`. Accumulating the interval (not
+ * rounding absolute time) keeps the grid drift-free: an error in the fitted period cannot slowly
+ * swallow or invent slots, which is what a `round((t - t0) / b)` assignment does over 2 500 slots.
+ */
 function assignSlots(reps: Rep[], b: number): number {
-	const t0 = reps[0]!.tMs;
-	let last = -1;
-	for (const r of reps) {
-		let s = Math.round((r.tMs - t0) / b);
-		if (s <= last) s = last + 1; // never assign backwards; a collision is a delivery artefact
-		r.slot = s;
-		last = s;
+	reps[0]!.slot = 0;
+	let last = 0;
+	for (let i = 1; i < reps.length; i++) {
+		const dt = (reps[i]!.tUs - reps[i - 1]!.tUs) / 1000;
+		last += Math.max(1, Math.round(dt / b));
+		reps[i]!.slot = last;
 	}
 	return last + 1;
 }

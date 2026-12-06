@@ -409,7 +409,7 @@ easy to misrepresent.
 | R5 | Hybrid: interpolate when a next sample exists, extrapolate only inside a bounded window, hold otherwise | active |
 | R6 | Missing-slot compensation for window C's stall pattern | active |
 | R7 | Target cadences 250 / 500 / 1000 Hz | active |
-| R8 | Compute/memory/scheduling/USB feasibility on AT32F415 at 72 MHz | active |
+| R8 | Feasibility | **done** — FEASIBLE; 38-87 cy/report; constraint is placement not capacity |
 | R9 | Comparison against OpenTabletDriver-side resampling | active |
 
 ### Metrics every evaluation must report

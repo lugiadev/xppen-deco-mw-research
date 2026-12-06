@@ -14,7 +14,7 @@ evidence:
   - "static: .scratch/fw/work/listing-full.txt @0x080065AC (thread body), @0x080069A8 (report build), @0x080087BC (ring push), @0x08009DA0 (EP0 TX), @0x08009E3C (emit), @0x08009F8C (ring drain), @0x0800A140 (drain wrapper), @0x080051F8 (transfer descriptor), @0x080052A4 (USB ISR), @0x08005B78 (class dispatch), @0x08004CCC (clock init), @0x08004792 (SysTick reload)"
   - "static: .scratch/fw/work/dump2.bin — boot vector table 0x08000000, app vector table 0x08003800, IRQ 67 vector at 0x0800394C -> 0x080050E8, FLASH_ACR write at 0x08004D60, last non-0xFF byte 0x0801C27F"
   - "static: .scratch/fw/work/ram-image.bin — ring descriptors 0x20000024/0x20000038, class table 0x200001C0, otg instance 0x20000234"
-  - "static: .scratch/fw/work/listing-full.txt — zero `V`-prefixed instructions in 16 912 lines; `dump2.bin` — no `0xE000ED88` dword and no `MOVW/MOVT` pair targeting it, so the FPU is present but never enabled"
+  - "static: .scratch/fw/work/listing-full.txt — zero VFP mnemonics in 16 912 decoded lines; `dump2.bin` — every SCB/NVIC literal at 4-byte alignment enumerated (0x08000AAC `0xE000E100`, 0x08000AB0 `0xE000ED0C`, 0x08000F30 `0xE000ED08`, 0x0800473C `0xE000E100`, 0x08004750 `0xE000ED0C`, 0x0800477C `0xE000ED04`, 0x08004968 `0xE000ED10`, 0x08004DF0 `0xE000ED08`, 0x08006568 `0xE000ED0C`, 0x08008010 `0xE000ED04`, 0x08008E48 `0xE000ED0C`, 0x08009530 `0xE000ED08`) — none is CPACR, and no MOVW encodes `0xED88`, so the FPU is present but never enabled"
 ---
 
 # Firmware resampling on XHW-01 (XP-Pen Deco MW, `IT850B`, AT32F415) — does it fit?
@@ -34,7 +34,7 @@ find out.
 | # | Question | Answer | Grade |
 |---|---|---|---|
 | 1 | Does the compute fit? | yes, by two orders of magnitude. 28–73 cycles per emitted report against a 72 000-cycle millisecond | **FACT** (arithmetic below) |
-| 2 | Total MCU load at 1 kHz? | 0.17 % of the core if the resampler is ISR-resident and bypasses the ring; 0.58 % if it goes through the ring; 0.85 % for a cubic in a thread | **FACT** |
+| 2 | Total MCU load at 1 kHz? | 0.21 % of the core if the resampler is ISR-resident and bypasses the ring; 0.55 % if it goes through the ring; 0.84 % for a cubic in a thread | **FACT** |
 | 3 | Does the RAM fit? | yes. ~72 B of state. Nothing above `0x200046C0` is claimed by the image | **FACT** (used range) / **INFERENCE** (that the bytes above it exist) |
 | 4 | Is 1000 reports/s at 12 B legal on EP 0x83? | yes, exactly and only at `bInterval = 1`. 1.53 % of the FS frame, 0.80 % of the bus | **FACT** (USB 2.0 §5.7.3) |
 | 5 | Can the single-in-flight path sustain it? | yes, **if** the report is built in the completion callback. No, if it is built on an independent 1 kHz clock | **INFERENCE**, mechanism **FACT** |
@@ -62,12 +62,14 @@ Platform constants, re-checked rather than taken:
 | App vector table | SP `0x200046C0`, reset `0x08003985`, at `0x08003800` | `dump2.bin` word 0/1 | **FACT** |
 | USB ISR | IRQ 67 → `0x080050E8` → `sub_80052A4` | vector word at `0x08003800 + (16+67)×4` | **FACT** |
 | App extent | `0x08003800..0x0800AB07`; last non-`0xFF` byte in flash is settings at `0x0801C27F` | `dump2.bin` scan | **FACT** |
-| **FPU** | **never enabled and never used.** No `CPACR` (`0xE000ED88`) literal in the image; **zero** VFP instructions in 16 912 listing lines | full-image literal scan, full listing | **FACT** |
+| **FPU** | **present, never enabled, never used.** Zero VFP mnemonics across 16 912 decoded lines. Every SCB/NVIC literal in the image is enumerated in the front matter and **none is `0xE000ED88` (CPACR)**; no `MOVW` builds `0xED88` inline either | full-image literal scan, full listing | **FACT** (with one residual: an address IDA never decoded is not proof of absence — `gaps.txt` names them, and the two that carry `0xEDxx` bytes were hand-read as literal pools) |
 
 That last row changes the shape of the answer. The M4F has an FPU; the shipped image does not touch
-it. There is no `SCB->CPACR` write, so no VFP instruction would execute — it would fault. Enabling it
-costs three instructions and a `DSB`/`ISB` (≈ 4 cycles plus one pipeline flush), but every cost below
-is therefore quoted **integer**, and the integer forms are also the cheaper ones here.
+it. There is no `SCB->CPACR` write, so no VFP instruction could execute — it would escalate to
+`HardFault` (NOCP, CCR.DIV_0_TRP-independent). Enabling it costs `CPACR |= 0xF00000`, a `DSB` and an
+`ISB` — about 4 cycles plus one pipeline flush — but every cost below is therefore quoted **integer**,
+and the integer forms are also the *cheaper* ones here: the only transcendental in the set is a
+division, and `UDIV` (2–12 cycles) beats `VDIV` (14) on this core.
 
 ---
 
@@ -208,13 +210,21 @@ of what its reputation suggests. Whether it is also the *right* one is the sibli
 | existing enqueue+dequeue+emit | 355 | 355 | 1000/s | 355 000 | 0.493 | 0.493 | 0.105 |
 | USB ISR entry + return | — | 26 | 1000/s | 26 000 | 0.036 | 0.036 | 0.008 |
 
-Three ways to assemble it, and the totals that matter:
+Three ways to assemble it, and the totals that matter. ISR entry/return is **not** counted as an
+addition — the interrupt runs at 1 kHz anyway once the host polls at 1 kHz, so it is paid regardless.
+What is incremental is the resampler plus whichever part of the emit path moves.
 
 | Assembly | cy per 1 ms frame | % of frame | % of core |
 |---|---:|---:|---:|
-| ISR-resident, ring bypassed, lerp | **124** | **0.17 %** | 0.17 % |
-| ISR-resident, ring used, lerp | 419 | 0.58 % | 0.58 % |
-| thread-driven, cubic, ring used, +160 cy of scheduling | 614 | 0.85 % | 0.85 % |
+| ISR-resident, ring bypassed, lerp | **148** | **0.21 %** | 0.21 % |
+| ISR-resident, ring used, lerp | 393 | 0.55 % | 0.55 % |
+| thread-driven, cubic, ring used, +160 cy of scheduling | 602 | 0.84 % | 0.84 % |
+
+The ring is worth 245 cycles a frame — `sub_8006934`'s memset-plus-copy enqueue and `sub_8008784`'s
+dequeue — which at 1 kHz is a third of a percent of the core to move 13 bytes through a 100-deep
+buffer that never holds more than two entries in practice. A resampler that writes its 12-byte report
+straight into the endpoint buffer at `unk_20001524` and calls `sub_80051F8` skips that entirely, and
+would be cheaper than today's path even without interpolating.
 
 **Wait-state sensitivity** (% of core, per-report × rate ÷ 72 MHz, at 1.0 / 2.0 / 3.0 cycles per
 instruction):
@@ -241,10 +251,15 @@ Three placements exist. All three fit. Only one is structurally correct.
 RTX5 timers are tick-driven; a 1 ms period means every SysTick. The callback does not run in interrupt
 context, it runs in the kernel **timer thread**, reached via the tick handler plus a PendSV dispatch.
 Cost of *arriving*: tick handler 40–80 + PendSV save/restore ≈ 60 + RTX bookkeeping ≈ 30 ⇒ **130–200
-cycles of scheduling to do 38 cycles of arithmetic**. The existing app thread is priority 32; the RTX5
-default timer-thread priority is 40, i.e. *below* it, so the app thread preempts the resampler
-mid-callback. (Whether this project overrides the default is **NOT MEASURED** — the RTX config struct
-was not located in `.data`.)
+cycles of scheduling to do 38 cycles of arithmetic.**
+
+The priority question is unresolved and it matters. RTX5's stock `RTX_Config.h` sets
+`OS_TIMER_THREAD_PRIO` to `osPriorityAboveNormal`, which in CMSIS-RTOS2 numbering is **32 — the same
+value the application thread `"main"` runs at**. Two equal priorities means round-robin, so the
+callback is not preempted mid-computation; instead the app thread waits out the timer thread's timeslice
+(`OS_ROBINTOUT`, default 5 ticks). Either way the resampler has to reason about a second thread's
+schedule. **NOT MEASURED:** whether this project overrides the default — the RTX config struct was not
+located in the decompressed `.data` image.
 
 ### 3.2 Placement B — a dedicated thread at 1 kHz
 
@@ -460,7 +475,7 @@ Settle it before writing code, not after. (**NOT MEASURED**.)
 |---|---|---|
 | flash fetch efficiency at `FLASH_ACR = 0x12` | scales every percentage in §2.6 by up to 3× | the AT32F415 prefetch-buffer behaviour, or a device cycle with a cycle counter |
 | USB class-callback cadence | decides whether the gate at `0x20000588` costs 0 % or 50 % | one capture at the poll rate with the report rate raised — a `device-run` |
-| RTX5 timer-thread priority | whether a timer callback outranks the app thread at 32 | locating the RTX config struct in the decompressed `.data` |
+| RTX5 timer-thread priority and round-robin timeslice | whether a 1 kHz callback outranks, equals or waits behind the priority-32 app thread | locating the RTX config struct in the decompressed `.data` |
 | SRAM above `0x200046C0` | whether the 14 656 B tail is real | the part-marking / SKU, or a one-word read at `0x20007FFC` |
 | bootloader CRC over the app | a grown image may not boot | reading the boot path's verify routine |
 
@@ -473,8 +488,8 @@ Four of the five are offline and cheap. Only the callback cadence needs the tabl
 **Feasible.** Not "feasible with caveats" — the capacity questions all close with two orders of
 magnitude to spare, and the numbers are computed rather than estimated:
 
-- **compute:** 38–87 cycles per emitted report; **0.17 % of a frame** assembled with the ring
-  bypassed, **0.85 %** in the worst assembly, **1.9 %** even at an assumed 3 cycles per fetched
+- **compute:** 38–87 cycles per emitted report; **0.21 % of a frame** assembled with the ring
+  bypassed, **0.84 %** in the worst assembly, and **2.5 %** even at an assumed 3 cycles per fetched
   instruction;
 - **memory:** 72 B, against 14 656 B unclaimed and 0.5 % of it;
 - **flash:** ≤ 900 B of 70 904 B contiguous;

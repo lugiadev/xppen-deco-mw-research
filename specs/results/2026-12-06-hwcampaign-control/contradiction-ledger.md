@@ -1188,6 +1188,92 @@ write is **deferred**, so back-to-back requests are lossy.
 
 **I recorded "32 raw host bytes" in CL-62. That is corrected to 25 usable payload bytes, single-slot.**
 
+## CL-74 — Firmware resampling is FEASIBLE; the constraint is placement, not capacity · **resolved**
+
+P22 derived the budget from instruction counts rather than assuming it, and stated the today-baseline first so
+the model is checkable: **642 cycles per report = 0.189 % of a 4.716 ms frame**, which independently reproduces
+the "≈0.2 %" figure the campaign has quoted since pass 3.
+
+| Scheme | cycles/report | % of 1 ms USB frame |
+|---|---:|---:|
+| today, at 211/s | 642 | 0.892 |
+| lerp, dt divided | 53 | 0.074 |
+| lerp, dt constant | 38 | 0.053 |
+| Catmull-Rom cubic | 87 | 0.121 |
+| extrapolation, 2-point | 44 | 0.061 |
+| extrapolation, smoothed | 58 | 0.081 |
+
+Assembled totals: **148 cy/ms (0.21 %) with the ring bypassed**, 393 (0.55 %) through the ring, 602 (0.84 %)
+for a cubic in a thread. Worst case under a 3-cycle fetch penalty: **2.5 % of a frame**.
+
+**Every capacity question closes by two orders of magnitude.** RAM 72 B against 14,656 B unclaimed; flash
+≤ 900 B against 70,904 B contiguous at `0x0800AB08..0x0801BFFF`; bus 1.53 % of the FS frame at 15.33 µs per
+transaction.
+
+## CL-75 — The binding constraint is the emit clock, and the naive placement is silently wrong
+
+The report is **already emitted from IRQ 67** (`sub_80052A4` → `[0x20000234]+0x5E4 → 0x1C` → `sub_8005B78` →
+class slot `+0x1C` → `sub_8006B40` → …). Put the resampler there and **the emit clock is the poll clock** —
+correct by construction.
+
+Put it on a 1 kHz `osTimer` instead and you build a **second 1 kHz on HSE that disagrees with the host's by
+60–550 ppm**, producing **one lost or doubled frame every 2 to 15 seconds**, through a single transfer
+descriptor per endpoint that cannot hold two, past the busy gate at `0x20000588` that already suppresses
+alternate invocations.
+
+**Silent in both failure modes.** A resampler that emits 999 or 1001 reports per second forever, with no error
+and no counter, is worse than no resampler.
+
+## CL-76 — The FPU is never enabled · **correction to my assumption since pass 2**
+
+P22 enumerates: **zero VFP mnemonics in 16,912 decoded lines**, all twelve SCB/NVIC literals checked and none
+is `0xE000ED88`, and no `MOVW` builds `0xED88`.
+
+**The Cortex-M4F's floating-point unit is never turned on.**
+
+This corrects something I have asserted repeatedly: I described `sub_800A1B8` as a "floating-point coordinate
+transform" and reasoned that "on an M4F with hardware FPU these are single-cycle-class instructions". If the
+FPU is disabled, those operations run through the **software float library** — typically **50–100× slower**
+than the single-cycle estimate.
+
+**Consequences:**
+- P22's cycle costs are correctly quoted integer, and integer is genuinely cheaper here anyway (`UDIV` 2–12
+  cycles beats `VDIV` 14).
+- **My per-frame compute figure (≈750 cycles) may be substantially low** if `sub_800A1B8` is software float.
+  Not load-bearing — the wire is 90 % of latency and compute has three orders of magnitude of headroom — but
+  the number was wrong and is flagged.
+- **A resampler should be written in integer arithmetic**, which removes the question entirely.
+
+## CL-77 — The boot-CRC worry is answerable from existing evidence, and the answer is reassuring
+
+P22 named the one real risk: "whether the bootloader verifies the app CRC is unestablished; a grown image that
+fails a checksum over `0x08003800..end` would not boot."
+
+**That is already measured.** W6 characterised the boot gate at `sub_8002710`:
+
+```
+test (SP & 0x2FFE0000) == 0x20000000
+  then PSP/MSP = SP, CONTROL = 0, BX reset vector
+```
+
+**A stack-pointer plausibility test. No version check, no checksum, no signature.** Any plausible SP gets
+control.
+
+So growing the application region does **not** risk a boot rejection by checksum. The risk that remains is the
+ordinary one: a malformed image that does not run. W6 also established the erase window ends at `0x0801F400`
+and **includes** `0x0801C000` (the boot-state store) — CL-17, still the real hazard.
+
+**P22's `NOT MEASURED` is closed from the record, not from new work.**
+
+## CL-78 — One device-only unknown decides whether the gate halves the rate
+
+The busy gate at `0x20000588` (from `sub_8009F8C`) already suppresses alternate invocations at 211 Hz. At a
+1 kHz emission target it could suppress half of them, giving 500 Hz rather than 1000 — or zero cost, depending
+on whether the class callback fires per service or per poll.
+
+**That cadence is not determinable offline.** It is the single measurement that decides whether the resampling
+branch can reach 1 kHz at all, and it is device-only.
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

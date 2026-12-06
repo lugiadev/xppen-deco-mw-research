@@ -59,6 +59,8 @@ judged exactly as hard as external ones.
 
 | P18 | Pi / DeepSeek | Mode channel | **outstanding** | fully traced `M`; reframed a hoped-for lever into a usable oracle; found the two-call-site correction and the no-report hazard | none found |
 
+| P22 | Pi / DeepSeek | Resample feasibility | **outstanding** | derived a checkable budget then reproduced the known figure from it; found the FPU is never enabled; identified the placement trap | none found |
+
 ---
 
 ## 2. Recurring analytical mistakes

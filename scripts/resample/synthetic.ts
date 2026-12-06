@@ -2,7 +2,7 @@
 // Controlled test trajectories with exact ground truth. This is the only part of the study where
 // the true pen path is known at every instant, and it is a MODEL: every number it produces is
 // labelled synthetic in the dossier. It exists to price latency against accuracy, which real
-// captures cannot do because a capture only knows where the pen was when it reported.
+// captures cannot do, because a capture only knows where the pen was when it reported.
 import { MM_PER_COUNT, NOMINAL_PERIOD_MS, WIRE_COUNTS_PER_MM } from "./consts";
 import type { Sample, Series } from "./series";
 import type { Vec } from "./algos";
@@ -27,28 +27,29 @@ export function line(v: number, headingDeg = 18, x0 = 20, y0 = 20): Traj {
 		label: `line ${Math.round(v)} mm/s`,
 		durMs: 2000,
 		vRef: v,
-		x: (t) => x0 + ((v * Math.cos(th) * t) / 1000),
-		y: (t) => y0 + ((v * Math.sin(th) * t) / 1000),
+		x: (t) => x0 + (v * Math.cos(th) * t) / 1000,
+		y: (t) => y0 + (v * Math.sin(th) * t) / 1000,
 	};
 }
 
-/** Accelerate from rest at `a` mm/s^2, capped at `vmax`. */
+/** Accelerate from rest at `a` mm/s², capped at `vmax`. */
 export function accelerate(a: number, vmax = 900): Traj {
+	const tRamp = (vmax / a) * 1000;
 	return {
 		id: `accel${Math.round(a)}`,
-		label: `accel ${Math.round(a)} mm/s^2 to ${vmax}`,
+		label: `accel ${Math.round(a)} mm/s2 to ${vmax}`,
 		durMs: 1200,
 		vRef: vmax / 2,
 		x: (t) => {
-			const tRamp = (vmax / a) * 1000;
-			const s = t <= tRamp ? (0.5 * a * (t / 1000) ** 2) : 0.5 * a * (tRamp / 1000) ** 2 + vmax * ((t - tRamp) / 1000);
+			const s =
+				t <= tRamp ? 0.5 * a * (t / 1000) ** 2 : 0.5 * a * (tRamp / 1000) ** 2 + vmax * ((t - tRamp) / 1000);
 			return 15 + s;
 		},
-		y: (t) => 60 + ((vmax * 0.2 * t) / 2000),
+		y: (t) => 60 + (vmax * 0.2 * t) / 2000,
 	};
 }
 
-/** Constant-speed circle: constant |a| = v^2/r with a rotating direction. */
+/** Constant-speed circle: constant |a| = v²/r with a rotating direction. */
 export function circle(v: number, r = 25): Traj {
 	const w = v / r; // rad/s
 	return {
@@ -61,12 +62,9 @@ export function circle(v: number, r = 25): Traj {
 	};
 }
 
-/**
- * Hard back-and-forth: a triangle wave. The corners are smoothstep, which is the gentlest reversal
- * a hand produces; `sharpenReversal` below is the one that hurts.
- */
+/** A back-and-forth sweep with smoothstep corners: the gentlest reversal a hand produces. */
 export function reversal(v: number, span = 40): Traj {
-	const half = (span / v) * 1000; // ms to cross span at speed v
+	const half = (span / v) * 1000;
 	return {
 		id: `reversal${Math.round(v)}`,
 		label: `reversal ${Math.round(v)} mm/s (smooth corner)`,
@@ -82,315 +80,36 @@ export function reversal(v: number, span = 40): Traj {
 }
 
 /**
- * Trapezoidal velocity with a corner of `cornerMs`, integrated numerically. This is the stress case
- * for a predictor: |a| = 2v / cornerMs, so 1000 mm/s across 4 ms is 500 000 mm/s², which is roughly
- * what a flick looks like. A smoothstep corner hides exactly the failure a predictor has to survive.
+ * One reversal, exactly. The pen travels at -v, decelerates linearly to zero and back up to +v over
+ * `cornerMs`, then continues. Closed form, so there is no table, no seam and no periodic assumption.
+ * |a| = 2v / cornerMs: at 1000 mm/s across a 4 ms corner that is 500 000 mm/s², roughly what a flick
+ * looks like. The turning point is exact and printed on the label.
  */
-/**
- * Trapezoidal velocity with a corner of `cornerMs`, integrated numerically over exactly one period
- * and closed at the seam. This is the stress case for a predictor: |a| = 2v / cornerMs, so 1000 mm/s
- * across a 4 ms corner is 500 000 mm/s², roughly what a flick looks like. A smoothstep corner hides
- * exactly the failure a predictor has to survive.
- */
-/**
- * Trapezoidal velocity with a corner of `cornerMs`, shaped so the seam closes by construction: the
- * velocity is exactly antisymmetric about the period midpoint, so its integral over the period is
- * exactly zero and the position is periodic. This is the stress case for a predictor — |a| = 2v /
- * cornerMs, so 1000 mm/s across a 4 ms corner is 500 000 mm/s², roughly what a flick looks like. A
- * smoothstep corner hides the failure a predictor has to survive.
- */
-export function sharpReversal(v: number, span = 40, cornerMs = 4): Traj {
-	const half = (span / v) * 1000;
-	const period = half * 2;
-	const stepMs = 0.05;
-	const n = Math.round(period / stepMs);
-	const c = Math.max(1, Math.round(cornerMs / stepMs)); // samples spent crossing zero velocity
-	// velocity as a function of the index distance from the seam, in [0, n/2]
-	const vel = (d: number): number => (d < c / 2 ? (-v * (c / 2 - d)) / (c / 2) : d < n / 2 - c / 2 ? v : (v * (n / 2 - d)) / (c / 2));
-	const pos = new Float64Array(n);
-	pos[0] = 0;
-	for (let k = 1; k < n; k++) {
-		const d = k < n / 2 ? k : n - k; // mirror: antisymmetry makes the far half the negative
-		const s = k < n / 2 ? 1 : -1;
-		pos[k] = pos[k - 1]! + (s * vel(d) * stepMs) / 1000;
-	}
-	// close the seam exactly: remove any residual drift as a linear ramp
-	const drift = pos[n - 1]! + (vel(1) * stepMs) / 1000;
-	for (let k = 0; k < n; k++) pos[k] = pos[k]! - (drift * k) / n;
-	const minP = Math.min(...pos);
-	const maxP = Math.max(...pos);
-	const scale = span / (maxP - minP);
-	const at = (t: number): number => {
-		const idx = (((t % period) + period) % period) / stepMs;
-		const lo = Math.floor(idx) % n;
-		const hi = (lo + 1) % n;
-		const frac = idx - Math.floor(idx);
-		return 30 + (pos[lo]! * (1 - frac) + pos[hi]! * frac - minP) * scale;
-	};
+export function oneReversal(v: number, cornerMs = 4, x0 = 60): Traj {
+	const t1 = 600;
+	const accel = (2 * v) / (cornerMs / 1000);
 	return {
-		id: `sharp${Math.round(v)}`,
-		label: `reversal ${Math.round(v)} mm/s (${cornerMs} ms corner)`,
-		durMs: period * 4,
-		vRef: v,
-		x: at,
-		y: () => 60,
-	};
-}
-
-/** Constant-speed circle: constant |a| = v^2/r with a rotating direction. */
-export function circle(v: number, r = 25): Traj {
-	const w = v / r; // rad/s
-	return {
-		id: `circle${Math.round(v)}`,
-		label: `circle r=${r} mm at ${Math.round(v)} mm/s`,
-		durMs: 2500,
-		vRef: v,
-		x: (t) => 100 + r * Math.cos((w * t) / 1000),
-		y: (t) => 60 + r * Math.sin((w * t) / 1000),
-	};
-}
-
-/**
- * Hard back-and-forth: a triangle wave. The corners are smoothstep, which is the gentlest reversal
- * a hand produces; `sharpenReversal` below is the one that hurts.
- */
-export function reversal(v: number, span = 40): Traj {
-	const half = (span / v) * 1000; // ms to cross span at speed v
-	return {
-		id: `reversal${Math.round(v)}`,
-		label: `reversal ${Math.round(v)} mm/s (smooth corner)`,
-		durMs: Math.max(600, half * 4),
+		id: `one${Math.round(v)}`,
+		label: `reversal ${Math.round(v)} mm/s (${cornerMs} ms corner, ${Math.round(accel / 1000)}k mm/s2)`,
+		durMs: 1200,
 		vRef: v,
 		x: (t) => {
-			const cycle = Math.floor(t / half);
-			const u = (t % half) / half;
-			return 20 + span * (cycle % 2 === 0 ? smooth(u) : 1 - smooth(u));
+			if (t < t1) return x0 - (v * (t - t1)) / 1000;
+			if (t < t1 + cornerMs) {
+				const tau = t - t1;
+				return x0 + (-v * tau + (v * tau * tau) / cornerMs) / 1000;
+			}
+			return x0 + (v * (t - t1 - cornerMs)) / 1000;
 		},
 		y: () => 60,
 	};
 }
 
-/**
- * Trapezoidal velocity with a corner of `cornerMs`, integrated numerically. This is the stress case
- * for a predictor: |a| = 2v / cornerMs, so 1000 mm/s across 4 ms is 500 000 mm/s², which is roughly
- * what a flick looks like. A smoothstep corner hides exactly the failure a predictor has to survive.
- */
-/**
- * Trapezoidal velocity with a corner of `cornerMs`, integrated numerically over exactly one period
- * and closed at the seam. This is the stress case for a predictor: |a| = 2v / cornerMs, so 1000 mm/s
- * across a 4 ms corner is 500 000 mm/s², roughly what a flick looks like. A smoothstep corner hides
- * exactly the failure a predictor has to survive.
- */
-export function sharpReversal(v: number, span = 40, cornerMs = 4): Traj {
-	const half = (span / v) * 1000;
-	const period = half * 2;
-	const stepMs = 0.05;
-	const n = Math.round(period / stepMs);
-	const w = Math.max(1, Math.round(cornerMs / stepMs));
-	// square wave: +v over the first half of the period, -v over the second
-	const raw = new Float64Array(n);
-	for (let k = 0; k < n; k++) raw[k] = k < n / 2 ? v : -v;
-	// centred box filter: a trapezoid whose corners straddle t = 0 and t = period/2
-	const sm = new Float64Array(n);
-	const h = Math.floor(w / 2);
-	for (let k = 0; k < n; k++) {
-		let acc = 0;
-		for (let j = -h; j <= h; j++) acc += raw[(((k + j) % n) + n) % n]!;
-		sm[k] = acc / (2 * h + 1);
-	}
-	// integrate, closing the loop: the filter is symmetric so the mean velocity is zero
-	const pos = new Float64Array(n);
-	const cum = new Float64Array(n + 1);
-	for (let k = 0; k < n; k++) cum[k + 1] = cum[k]! + (sm[k]! * stepMs) / 1000;
-	const total = cum[n]!;
-	for (let k = 0; k < n; k++) pos[k] = cum[k]! - (total * k) / n;
-	const minP = Math.min(...pos);
-	const maxP = Math.max(...pos);
-	const scale = span / (maxP - minP);
-	const at = (t: number): number => {
-		const idx = (((t % period) + period) % period) / stepMs;
-		const lo = Math.floor(idx) % n;
-		const hi = (lo + 1) % n;
-		const frac = idx - Math.floor(idx);
-		return 30 + (pos[lo]! * (1 - frac) + pos[hi]! * frac - minP) * scale;
-	};
-	return {
-		id: `sharp${Math.round(v)}`,
-		label: `reversal ${Math.round(v)} mm/s (${cornerMs} ms corner)`,
-		durMs: period * 4,
-		vRef: v,
-		x: at,
-		y: () => 60,
-	};
-}
+/** Exact turning point of `oneReversal`, mm. */
+export const oneReversalStar = (v: number, cornerMs = 4, x0 = 60): number => x0 - (v * cornerMs) / 4000;
 
-/** Constant-speed circle: constant |a| = v^2/r with a rotating direction. */
-export function circle(v: number, r = 25): Traj {
-	const w = v / r; // rad/s
-	return {
-		id: `circle${Math.round(v)}`,
-		label: `circle r=${r} mm at ${Math.round(v)} mm/s`,
-		durMs: 2500,
-		vRef: v,
-		x: (t) => 100 + r * Math.cos((w * t) / 1000),
-		y: (t) => 60 + r * Math.sin((w * t) / 1000),
-	};
-}
-
-/**
- * Hard back-and-forth: a triangle wave. The corners are smoothstep, which is the gentlest reversal
- * a hand produces; `sharpenReversal` below is the one that hurts.
- */
-export function reversal(v: number, span = 40): Traj {
-	const half = (span / v) * 1000; // ms to cross span at speed v
-	return {
-		id: `reversal${Math.round(v)}`,
-		label: `reversal ${Math.round(v)} mm/s (smooth corner)`,
-		durMs: Math.max(600, half * 4),
-		vRef: v,
-		x: (t) => {
-			const cycle = Math.floor(t / half);
-			const u = (t % half) / half;
-			return 20 + span * (cycle % 2 === 0 ? smooth(u) : 1 - smooth(u));
-		},
-		y: () => 60,
-	};
-}
-
-/**
- * Trapezoidal velocity with a corner of `cornerMs`, integrated numerically. This is the stress case
- * for a predictor: |a| = 2v / cornerMs, so 1000 mm/s across 4 ms is 500 000 mm/s², which is roughly
- * what a flick looks like. A smoothstep corner hides exactly the failure a predictor has to survive.
- */
-export function sharpReversal(v: number, span = 40, cornerMs = 4): Traj {
-	const half = (span / v) * 1000;
-	const period = half * 2;
-	const stepMs = 0.05;
-	const n = Math.round(period / stepMs);
-	const w = Math.max(1, Math.round(cornerMs / stepMs));
-	// raw velocity: a square wave with period `period`
-	const raw = new Float64Array(n);
-	for (let k = 0; k < n; k++) raw[k] = k * stepMs < half ? v : -v;
-	// box filter over cornerMs -> trapezoid with |a| = 2v / cornerMs, wrapping at the seam
-	const sm = new Float64Array(n);
-	for (let k = 0; k < n; k++) {
-		let acc = 0;
-		for (let j = 0; j < w; j++) acc += raw[(k - j + n) % n]!;
-		sm[k] = acc / w;
-	}
-	// integrate, then remove the residual drift so the seam is continuous
-	const pos = new Float64Array(n);
-	let p = 0;
-	for (let k = 0; k < n; k++) {
-		pos[k] = p;
-		p += (sm[k]! * stepMs) / 1000;
-	}
-	const drift = p;
-	for (let k = 0; k < n; k++) pos[k] = pos[k]! - (drift * k) / n;
-	const minP = Math.min(...pos);
-	const maxP = Math.max(...pos);
-	const scale = span / (maxP - minP);
-	const at = (t: number): number => {
-		const idx = (((t % period) + period) % period) / stepMs;
-		const lo = Math.floor(idx) % n;
-		const hi = (lo + 1) % n;
-		const frac = idx - Math.floor(idx);
-		return 30 + ((pos[lo]! * (1 - frac) + pos[hi]! * frac) - minP) * scale;
-	};
-	return {
-		id: `sharp${Math.round(v)}`,
-		label: `reversal ${Math.round(v)} mm/s (${cornerMs} ms corner)`,
-		durMs: period * 4,
-		vRef: v,
-		x: at,
-		y: () => 60,
-	};
-}
-
-export function circle(v: number, r = 25): Traj {
-	const w = v / r; // rad/s
-	return {
-		id: `circle${Math.round(v)}`,
-		label: `circle r=${r} mm at ${Math.round(v)} mm/s`,
-		durMs: 2500,
-		vRef: v,
-		x: (t) => 100 + r * Math.cos((w * t) / 1000),
-		y: (t) => 60 + r * Math.sin((w * t) / 1000),
-	};
-}
-
-/**
- * Hard back-and-forth: a triangle wave. The corners are smoothstep, which is the gentlest reversal
- * a hand produces; `sharpenReversal` below is the one that hurts.
- */
-export function reversal(v: number, span = 40): Traj {
-	const half = (span / v) * 1000; // ms to cross span at speed v
-	return {
-		id: `reversal${Math.round(v)}`,
-		label: `reversal ${Math.round(v)} mm/s (smooth corner)`,
-		durMs: Math.max(600, half * 4),
-		vRef: v,
-		x: (t) => {
-			const cycle = Math.floor(t / half);
-			const u = (t % half) / half;
-			return 20 + span * (cycle % 2 === 0 ? smooth(u) : 1 - smooth(u));
-		},
-		y: () => 60,
-	};
-}
-
-/**
- * Trapezoidal velocity with a corner of `cornerMs`, integrated numerically. This is the stress case
- * for a predictor: |a| = 2v / cornerMs, so 1000 mm/s across 4 ms is 500 000 mm/s², which is roughly
- * what a flick looks like. A smoothstep corner hides exactly the failure a predictor has to survive.
- */
-export function sharpReversal(v: number, span = 40, cornerMs = 4): Traj {
-	const half = (span / v) * 1000;
-	const period = half * 2;
-	const stepMs = 0.05;
-	const n = Math.ceil((period * 2) / stepMs) + 1;
-	const vel = new Float64Array(n);
-	const pos = new Float64Array(n);
-	for (let k = 0; k < n; k++) {
-		const t = k * stepMs;
-		const phase = (t % period) / period;
-		vel[k] = phase < 0.5 ? v : -v;
-	}
-	// box-filter the velocity over cornerMs: a trapezoid with |a| = 2v / cornerMs
-	const w = Math.max(1, Math.round(cornerMs / stepMs));
-	const sm = new Float64Array(n);
-	let acc = 0;
-	for (let k = 0; k < n; k++) {
-		acc += vel[k]!;
-		if (k >= w) acc -= vel[k - w]!;
-		sm[k] = acc / Math.min(k + 1, w);
-	}
-	let p = 0;
-	for (let k = 0; k < n; k++) {
-		pos[k] = p;
-		p += (sm[k]! * stepMs) / 1000;
-	}
-	// centre the sweep so it stays on the tablet
-	const minP = Math.min(...pos);
-	const maxP = Math.max(...pos);
-	const scale = span / (maxP - minP);
-	const at = (t: number): number => {
-		const idx = ((t % (period * 2)) + period * 2) % (period * 2) / stepMs;
-		const lo = Math.floor(idx);
-		const hi = Math.min(n - 1, lo + 1);
-		const u = idx - lo;
-		const val = pos[lo]! * (1 - u) + pos[hi]! * u;
-		return 30 + (val - minP) * scale;
-	};
-	return {
-		id: `sharp${Math.round(v)}`,
-		label: `reversal ${Math.round(v)} mm/s (${cornerMs} ms corner)`,
-		durMs: period * 2,
-		vRef: v,
-		x: at,
-		y: () => 60,
-	};
-}
+/** The turning instant of `oneReversal`, ms. */
+export const oneReversalTurnMs = (cornerMs = 4): number => 600 + cornerMs / 2;
 
 /** Step-and-hold: the shape window D shows. */
 export function stepHold(stepMm = 18, dwellMs = 120, rampMs = 10): Traj {
@@ -423,9 +142,9 @@ export const TRAJECTORIES: Traj[] = [
 	circle(600),
 	reversal(300),
 	reversal(650),
-	sharpReversal(400),
-	sharpReversal(700),
-	sharpReversal(1000),
+	oneReversal(400),
+	oneReversal(700),
+	oneReversal(1000),
 	stepHold(),
 ];
 
@@ -469,13 +188,12 @@ export function synthSeries(traj: Traj, opts: SynthOpts): SynthSeries {
 			seq,
 		};
 	});
-	const periodMs = samples.length > 1 ? NOMINAL_PERIOD_MS : NOMINAL_PERIOD_MS;
 	return {
 		series: {
 			name: "B",
 			samples,
-			periodMs,
-			slots: samples.map((p) => Math.round(p.tMs / periodMs)),
+			periodMs: NOMINAL_PERIOD_MS,
+			slots: samples.map((p) => Math.round(p.tMs / NOMINAL_PERIOD_MS)),
 		},
 		// the trajectory functions are already in millimetres; no scale crosses here
 		truth: (tMs: number): Vec => ({ x: traj.x(tMs), y: traj.y(tMs) }),
@@ -483,7 +201,7 @@ export function synthSeries(traj: Traj, opts: SynthOpts): SynthSeries {
 	};
 }
 
-/** Regular sample times at a nominal cadence, dithered like the device does (±1 slot of spread). */
+/** Regular sample times at a nominal cadence, dithered the way the device's slot clock is. */
 export function idealTimes(durMs: number, rateHz = 1000 / NOMINAL_PERIOD_MS, seed = 7): number[] {
 	const rnd = mulberry32(seed);
 	const T = 1000 / rateHz;
@@ -491,3 +209,5 @@ export function idealTimes(durMs: number, rateHz = 1000 / NOMINAL_PERIOD_MS, see
 	for (let k = 0; k * T <= durMs; k++) out.push(k * T + (rnd() - 0.5) * 0.9);
 	return out;
 }
+
+void MM_PER_COUNT;
