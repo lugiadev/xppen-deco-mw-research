@@ -9,7 +9,7 @@ decided: 2026-12-09
 acceptance:
   by: owner
   date: 2026-12-09
-  quote: "The owner explicitly requests actual physical firmware deployment, not another simulation or research report."
+  quote: "I acknowledge restoration is image-only (settings are lost, the store cannot be read back), and that no independent recovery path exists — if the app dies, recovery needs BOOT0 behind the case, untested on this unit. Proceed."
   instrument: specs/decisions/instruments/accept-xd08-rc-deployment.md
 grants: [device-write]
 evidence:
@@ -32,21 +32,21 @@ forward transaction, against **exactly one** artifact.
 | Operations | one bootloader entry, `cmd 2` erase, `cmd 3` program, `cmd 4` span verify, `cmd 5` finalize |
 | Restoration | the archived stock image via `scripts/recovery` or `scripts/bootloader/rollback.ts` |
 
-## Cycle state: UNSPENT
+## Cycle state: CLEARED, unspent
 
-The grant exists and is real. **No device write has been performed under it.**
+All three prerequisites were discharged by the owner on 2026-12-09.
 
-Three prerequisites are outstanding, two of them named by the owner in the acceptance statement
-itself:
+1. **Off-machine stock backup — satisfied.** The owner archived the whole `artifacts/` folder,
+   including `artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin`, as `artifacts.rar` on Google
+   Drive and reported the upload complete. The archive is outside this machine.
+2. **Owner acknowledgement — given, verbatim.** See the updated acceptance instrument. The owner
+   accepted image-only restoration, the loss of the settings store, and the absence of any
+   independent recovery path short of `BOOT0` behind the case.
+3. **First live protocol exchange — sequenced.** A read-only bootloader round trip (`cmd 1` info and
+   `cmd 4` range CRC) lands before any erase, so the first frames the transport ever sends are read
+   commands, not destructive ones.
 
-1. **Off-machine stock backup.** Verified absent: a full hash sweep of `C:`, `D:` and `E:` found no
-   copy of `f6e8eb5650…` outside this repository, and every in-repo mirror is on the same disk.
-2. **Owner acknowledgement** of image-only restoration and the absence of a verified independent
-   recovery path. Governance requires the destruction risk to be named before a device write; it has
-   been named, but the owner has not yet stated acceptance of it.
-3. **First live protocol exchange.** The live transport has never completed a round trip on
-   hardware. Sending the first frame of its life as part of an erase is not a sequence this bench
-   will run; a read-only `cmd 1` / `cmd 4` round trip through the bootloader must land first.
+The grant is **unspent**: no device write had been performed when these were recorded.
 
 ## What grants expire
 

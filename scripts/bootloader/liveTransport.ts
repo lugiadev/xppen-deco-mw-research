@@ -114,6 +114,15 @@ export interface LiveOptions {
 	logicalReportSize?: number;
 	/** Per-read wait. The bootloader is silent most of the time; a timeout is normal. */
 	pollTimeoutMs?: number;
+	/**
+	 * Report ID to prepend, when the collection declares one.
+	 *
+	 * There is no default and no inference. A collection that declares
+	 * `out = logical + 1` uses report IDs, and which ID is a fact about the device that has to
+	 * be measured — `scripts/recovery/probeReportId.ts` does that and records the evidence. A
+	 * guessed ID sits in front of a flash command, so the constructor refuses without one.
+	 */
+	reportId?: number;
 }
 
 /**
@@ -128,6 +137,7 @@ export class LiveBootloaderTransport implements Transport {
 	readonly #grant: DeviceWriteGrant;
 	readonly #shape: { prependReportId: boolean; wireLength: number };
 	readonly #pollTimeoutMs: number;
+	readonly #reportId: number | null = null;
 	#bytesSent = 0;
 
 	constructor(options: LiveOptions) {
@@ -143,10 +153,19 @@ export class LiveBootloaderTransport implements Transport {
 		// an ID is present, the reconstruction does not describe this collection and guessing an
 		// ID would put a wrong byte in front of a flash command.
 		if (this.#shape.prependReportId) {
-			throw new Error(
-				`the bootloader collection declares a report ID (out=${options.outputReportByteLength}, logical=${logical}); ` +
-					"the framed protocol has no report-ID byte, so this transport will not guess one",
-			);
+			if (options.reportId === undefined) {
+				throw new Error(
+					`the bootloader collection declares a report ID (out=${options.outputReportByteLength}, logical=${logical}); ` +
+						"the framed protocol has no report-ID byte, so this transport will not guess one. " +
+						"Measure it with scripts/recovery/probeReportId.ts and pass it explicitly.",
+				);
+			}
+			if (!Number.isInteger(options.reportId) || options.reportId < 0 || options.reportId > 0xff) {
+				throw new Error(`reportId ${options.reportId} is not a byte`);
+			}
+			this.#reportId = options.reportId;
+		} else if (options.reportId !== undefined) {
+			throw new Error("a reportId was supplied but the collection declares none");
 		}
 		this.#grant = options.grant;
 		this.#pollTimeoutMs = options.pollTimeoutMs ?? 400;
@@ -164,12 +183,29 @@ export class LiveBootloaderTransport implements Transport {
 	send(frame: Uint8Array): void {
 		if (!this.#grant.isGranted) throw new MissingGrantError("grant lost between construction and send");
 		for (const report of splitReports(frame)) {
-			void this.#writeSync(report);
+			// Block until the write is on the wire. `void promise` here would let `poll()` run
+			// against a device that had not yet received the report, which reads as a silent
+			// timeout and would be indistinguishable from a device that ignored the command.
+			this.#writeBlocking(this.#reportId === null ? report : withId(report, this.#reportId));
 		}
 	}
 
-	async #writeSync(wire: Uint8Array): Promise<void> {
-		await this.#open.write(wire);
+	#writeBlocking(wire: Uint8Array): void {
+		let done = false;
+		let failure: unknown = null;
+		void this.#open.write(wire).then(
+			() => {
+				done = true;
+			},
+			(error: unknown) => {
+				failure = error;
+				done = true;
+			},
+		);
+		const deadline = Date.now() + 2000;
+		while (!done && Date.now() < deadline) Bun.sleepSync(1);
+		if (!done) throw new Error("HID write did not complete within 2 s");
+		if (failure) throw failure instanceof Error ? failure : new Error(String(failure));
 		this.#bytesSent += wire.length;
 	}
 
@@ -222,6 +258,14 @@ export const VENDOR_REPORT_ID = 2;
 export const VENDOR_LOGICAL_REPORT = 32;
 /** Wire length Windows expects for a vendor OUT write on MI_02: report ID plus payload. */
 export const VENDOR_WIRE_LENGTH = VENDOR_LOGICAL_REPORT + 1;
+
+/** Prepend a measured report ID. */
+export function withId(report: Uint8Array, id: number): Uint8Array {
+	const out = new Uint8Array(report.length + 1);
+	out[0] = id & 0xff;
+	out.set(report, 1);
+	return out;
+}
 
 /** Read-only handle on a 12-byte pen interface, for measurement. Carries no write path at all. */
 export interface PenReader {

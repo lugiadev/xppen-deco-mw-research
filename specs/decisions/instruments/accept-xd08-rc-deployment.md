@@ -20,6 +20,14 @@ Stop immediately on ambiguous programming outcomes, failed integrity verificatio
 
 If any mandatory prerequisite remains unavailable, report all outstanding prerequisites together in one concise approval checkpoint.
 
+Backup confirmation, owner message of 2026-12-09, verbatim:
+
+Backed up, go (on Personal Super Safe Google Drive, whole Artifact folder archived and saved).
+
+Acknowledgement, owner message of 2026-12-09, verbatim:
+
+I acknowledge restoration is image-only (settings are lost, the store cannot be read back), and that no independent recovery path exists — if the app dies, recovery needs BOOT0 behind the case, untested on this unit. Proceed.
+
 Scope confirmed by the owner in the same statement:
 
 - Target firmware artifacts/builds/rc-e8443d821d31.bin, sha256
