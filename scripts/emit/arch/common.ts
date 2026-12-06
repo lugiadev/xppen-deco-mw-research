@@ -71,7 +71,7 @@ export const PRESSURE_MASK = 0x1fff;
 export function defaults() {
 	return {
 		/** Bound on the prediction correction, raw units. 200 = 1.0 mm. */
-		boundUnits: 200,
+		boundUnits: 800,
 		/** No new frame for this long → stop claiming contact. 20 ms ≈ 4.2 frame periods. */
 		staleUs: 20_000,
 		/** Never extrapolate across a hole longer than this. */

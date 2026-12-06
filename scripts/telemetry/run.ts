@@ -6,8 +6,8 @@
 // the simulator knows exactly. Nothing here is a measurement of the tablet.
 
 import { type Scheme, horizon } from "./codec";
-import { score, truthBetween, headOf, predict } from "./classify";
-import { STOCK, simulate, type Fault, type SimResult } from "./sim";
+import { headOf, predict, score, truthBetween } from "./classify";
+import { STOCK, type Fault, type SimResult, simulate } from "./sim";
 
 const SCHEMES: Scheme[] = ["seq8", "waste8", "flush8", "ts16", "pair88", "pair79"];
 const FRAMES = 2532;
@@ -28,7 +28,7 @@ const SCENARIOS: Scenario[] = [
 		],
 	},
 	{ name: "endpoint-busy x2", faults: [{ kind: "endpoint-busy", reports: [400, 1100] }] },
-	{ name: "saturated wire", faults: [], timing: { backToBack: true } },
+	{ name: "saturated", faults: [], timing: { backToBack: true } },
 	{
 		name: "mixed",
 		faults: [
@@ -39,92 +39,91 @@ const SCENARIOS: Scenario[] = [
 	},
 ];
 
-function pct(v: number): string {
-	return `${(v * 100).toFixed(1)}%`;
-}
-
-function pad(s: string, n: number): string {
-	return s.length >= n ? s : s + " ".repeat(n - s.length);
-}
+const pad = (s: string, n: number): string => (s.length >= n ? s : s + " ".repeat(n - s.length));
+const pct = (v: number): string => `${(v * 100).toFixed(1)}%`;
 
 function run(s: Scenario): SimResult {
 	return simulate({ timing: { ...STOCK, ...s.timing }, faults: s.faults, frames: FRAMES, jitterUs: 300, seed: 7 });
 }
 
+/** `tp/occurrences` and a false-alarm count, or `-` when the scheme cannot decide the class. */
+function classCell(tp: number, occ: number, fp: number, decided: boolean): string {
+	if (!decided) return "-";
+	return `${tp}/${occ}${fp ? `!${fp}` : ""}`;
+}
+
 function main(): void {
-	console.log("== wrap horizons, stock cadence (211.3 reports/s, 10-byte frames) ==");
-	console.log(pad("scheme", 9) + pad("seq", 26) + pad("waste", 26) + "timestamp");
+	console.log("== wrap horizons ==");
+	console.log(pad("scheme", 9) + pad("sequence", 34) + pad("waste", 30) + "timestamp");
 	for (const s of SCHEMES) {
 		const a = horizon(s, 211.3, 10);
 		const b = horizon(s, 1000, 10);
-		const seq = a.seqMs === null ? "-" : `${a.seqMs.toFixed(0)} ms @211 / ${b.seqMs!.toFixed(0)} ms @1000`;
-		const waste = a.wasteFrames === null ? "-" : `${a.wasteFrames.toFixed(0)} frames of waste`;
+		const seq = a.seqMs === null ? "-" : `${a.seqMs.toFixed(0)} ms @211 Hz, ${b.seqMs!.toFixed(0)} ms @1000 Hz`;
+		const waste = a.wasteFrames === null ? "-" : `${a.wasteFrames.toFixed(0)} frames @ any rate`;
 		const ts = a.tsMs === null ? "-" : `${a.tsMs.toFixed(1)} ms`;
-		console.log(pad(s, 9) + pad(seq, 26) + pad(waste, 26) + ts);
+		console.log(pad(s, 9) + pad(seq, 34) + pad(waste, 30) + ts);
 	}
 
-	console.log("\n== per-scenario counters ==");
 	const results: Record<string, SimResult> = {};
+	console.log("\n== per-scenario counters ==");
 	for (const s of SCENARIOS) {
 		const r = run(s);
 		results[s.name] = r;
 		const c = r.counters;
 		console.log(
 			`${pad(s.name, 16)} emitted ${pad(String(c.framesEmitted), 5)} parsed ${pad(String(c.framesParsed), 5)} ` +
-				`bytes-rx ${pad(String(c.bytesReceived), 6)} discarded ${pad(String(c.discarded), 5)}`,
+				`rx ${pad(String(c.bytesReceived), 6)} discarded ${pad(String(c.discarded), 6)} decoded ${pct(c.framesParsed / c.framesEmitted)}`,
 		);
 	}
 
-	console.log("\n== decoder score (coverage = all three classes decided, accuracy = all decided right) ==");
-	console.log(pad("scenario", 16) + SCHEMES.map((s) => pad(s, 18)).join(""));
+	console.log("\n== per-class detection: tp/occurrences, !n = false alarms ==");
+	console.log(pad("scenario", 16) + pad("scheme", 9) + pad("panel", 14) + pad("bridge", 14) + "host");
 	for (const s of SCENARIOS) {
-		const row = SCHEMES.map((scheme) => {
+		for (const scheme of SCHEMES) {
 			const sc = score(scheme, results[s.name]!.built);
-			return pad(`${pct(sc.coverage)} / ${pct(sc.accuracy)}`, 18);
-		});
-		console.log(pad(s.name, 16) + row.join(""));
+			const canPanel = sc.decided > 0 && sc.occurrences.panel + sc.tp.panel + sc.fp.panel > -1;
+			const cell = (k: "panel" | "bridge" | "host"): string =>
+				classCell(sc.tp[k], sc.occurrences[k], sc.fp[k], canPanel || k !== "panel" ? decidedFor(scheme, k) : false);
+			console.log(pad(s.name, 16) + pad(scheme, 9) + pad(cell("panel"), 14) + pad(cell("bridge"), 14) + cell("host"));
+		}
 	}
 
-	console.log("\n== the two mechanisms, side by side ==");
-	const clean = results.clean!.built.filter((r) => r.delivered);
-	const skip = results["panel-skip x5"]!.built.filter((r) => r.delivered);
-	const loss = results["byte-loss x3"]!.built.filter((r) => r.delivered);
-	const show = (label: string, list: typeof clean, at: number): void => {
-		for (let i = 1; i < list.length; i++) {
-			const prev = list[i - 1]!;
-			const next = list[i]!;
-			const d = next.truth.panelSkipped - prev.truth.panelSkipped;
-			const w = next.truth.bytesDiscarded - prev.truth.bytesDiscarded;
-			if (d === 0 && w === 0) continue;
+	console.log("\n== the two mechanisms, side by side (pair79) ==");
+	const show = (label: string, list: SimResult["built"], want: number): void => {
+		const seen = list.filter((r) => r.delivered);
+		let shown = 0;
+		for (let i = 1; i < seen.length && shown < want; i++) {
+			const prev = seen[i - 1]!;
+			const next = seen[i]!;
+			const t = truthBetween(prev, next);
+			if (!t.panel && !t.bridge) continue;
 			const gap = next.arrivalUs - prev.arrivalUs;
 			const h = predict(headOf("pair79", prev), headOf("pair79", next), next.nominalGapUs, gap);
-			const truth = truthBetween(prev, next);
+			const dSeq = (next.seq - prev.seq + 128) % 128;
+			const dWaste = (next.waste - prev.waste + 512) % 512;
 			console.log(
-				`${pad(label, 12)} ${pad(`+${gap}us`, 10)} dSeq=${pad(String((next.seq - prev.seq + 128) % 128), 3)} ` +
-					`dWaste=${pad(String((next.waste - prev.waste + 512) % 512), 4)} ` +
-					`truth(panel=${truth.panel} bridge=${truth.bridge}) ` +
-					`decode(panel=${h.panel} bridge=${h.bridge})`,
+				`${pad(label, 11)} gap=${pad(String(gap), 6)}us dSeq=${pad(String(dSeq), 3)} dWaste=${pad(String(dWaste), 4)} ` +
+					`truth[panel=${t.panel} bridge=${t.bridge}] decode[panel=${h.panel} bridge=${h.bridge}]`,
 			);
-			if (--at <= 0) return;
+			shown++;
 		}
 	};
-	show("panel-skip", skip, 2);
-	show("byte-loss", loss, 3);
+	show("panel-skip", results["panel-skip x5"]!.built, 2);
+	show("byte-loss", results["byte-loss x3"]!.built, 3);
 
-	console.log("\n== a single lost byte mid-frame is invisible when no window is rejected ==");
+	console.log("\n== a lost byte with no rejected window ==");
 	const one = simulate({ timing: STOCK, faults: [{ kind: "byte-loss", at: [{ frame: 600, index: 5 }] }], frames: 1200, seed: 3 });
 	const s1 = score("pair79", one.built);
 	console.log(
-		`one byte lost: discarded=${one.counters.discarded} parsed=${one.counters.framesParsed} ` +
-			`panel-flag tp/fn=${s1.tp.panel}/${s1.fn.panel} bridge-flag tp/fn=${s1.tp.bridge}/${s1.fn.bridge}`,
+		`discarded=${one.counters.discarded} parsed=${one.counters.framesParsed}/${one.counters.framesEmitted} ` +
+			`panel tp/fn=${s1.tp.panel}/${s1.fn.panel} bridge tp/fn=${s1.tp.bridge}/${s1.fn.bridge}`,
 	);
+}
 
-	console.log("\n== saturated wire: the clear costs a byte, and waste is what sees it ==");
-	const sat = run({ name: "saturated wire", faults: [], timing: { backToBack: true } });
-	console.log(
-		`frames emitted ${sat.counters.framesEmitted}, parsed ${sat.counters.framesParsed}, ` +
-			`discarded ${sat.counters.discarded}, loss ${pct(1 - sat.counters.framesParsed / sat.counters.framesEmitted)}`,
-	);
+function decidedFor(scheme: Scheme, k: "panel" | "bridge" | "host"): boolean {
+	if (k === "panel") return scheme === "pair79" || scheme === "pair88" || scheme === "waste8" || scheme === "flush8";
+	if (k === "bridge") return scheme === "pair79" || scheme === "pair88" || scheme === "waste8" || scheme === "flush8";
+	return scheme === "pair79" || scheme === "pair88" || scheme === "seq8";
 }
 
 main();

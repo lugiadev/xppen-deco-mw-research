@@ -10,13 +10,13 @@
 // wrong for one frame by the time it fires. The measurement is in the dossier.
 
 import type { Emitter, Emit, Sample } from "../types";
-import { type History, clamp, copyEmit, defaults, mulDiv, push } from "./common";
+import { type History, clamp, copyEmit, defaults, mulDiv, push, staleGuard } from "./common";
 
 export class Predict implements Emitter {
 	readonly id = "D-predict";
 	readonly ramBytes = 112;
 
-	constructor(boundUnits = 200, maxHorizonUs = 8000) {
+	constructor(boundUnits = 800, maxHorizonUs = 8000) {
 		this.cfg = { ...defaults(), boundUnits, maxHorizonUs };
 	}
 
@@ -53,6 +53,10 @@ export class Predict implements Emitter {
 	onOpportunity(slotUs: number): Emit | null {
 		const s = this.h.s2;
 		if (s === null) return null;
+		// A hole is not an extrapolation opportunity. Without this guard the predictor happily
+		// extrapolates a 40 ms-old sample across a lift, which the bench found before the device did.
+		const stale = staleGuard(slotUs, s, this.cfg.staleUs);
+		if (stale) return stale;
 		if (this.h.s1 === null) return copyEmit(slotUs, s);
 
 		const horizon = slotUs + 1000 - s.tUs;

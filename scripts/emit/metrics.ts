@@ -102,11 +102,15 @@ export function measure(
 	let biasMm: { x: number; y: number } | null = null;
 
 	if (truth) {
+		// An out-of-range report asserts that no contact exists. It carries the last coordinates only
+		// so a receiver that ignores the type byte does not teleport; scoring those coordinates as a
+		// position would be scoring a claim the report does not make.
+		const posEmits = emits.filter((e) => e.report.type !== 0xc0);
 		const inst: number[] = [];
 		const decl: number[] = [];
 		const ex: number[] = [];
 		const ey: number[] = [];
-		for (const e of emits) {
+		for (const e of posEmits) {
 			const t = truth.pos(e.wireUs);
 			const d = truth.pos(e.claimUs);
 			const exi = (e.report.x - t.x) / UNITS_PER_MM;
@@ -127,7 +131,7 @@ export function measure(
 		const over: number[] = [];
 		for (const a of truth.apexes) {
 			let worst = 0;
-			for (const e of emits) {
+			for (const e of posEmits) {
 				if (e.wireUs < a.tUs - 8000 || e.wireUs > a.tUs + 8000) continue;
 				const proj = ((e.report.x - a.x) * a.dx + (e.report.y - a.y) * a.dy) / UNITS_PER_MM;
 				if (proj > worst) worst = proj;

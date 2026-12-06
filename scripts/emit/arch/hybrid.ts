@@ -22,7 +22,7 @@ export class Hybrid implements Emitter {
 	readonly id = "E-hybrid";
 	readonly ramBytes = 144;
 
-	constructor(boundUnits = 200, maxHorizonUs = 8000) {
+	constructor(boundUnits = 800, maxHorizonUs = 8000) {
 		this.cfg = { ...defaults(), boundUnits, maxHorizonUs };
 	}
 

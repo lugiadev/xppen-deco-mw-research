@@ -22,7 +22,7 @@
 import type { Frame } from "./geometry.ts";
 import { GATE_A, GATE_B, FRAME_LEN, decode, kindFor, reportKey } from "./geometry.ts";
 import type { Report } from "./geometry.ts";
-import type { Ring } from "./ring.ts";
+import type { Ring, RingStats } from "./ring.ts";
 
 export interface Emit {
 	report: Report;
@@ -68,10 +68,14 @@ export function emptyCounters(): Counters {
 export interface Parser {
 	readonly name: string;
 	readonly counters: Counters;
+	/** the receive ring, exposed so the rig can report depth and memset cost */
+	readonly ring: Ring;
 	/** One byte in. Emits pushed to `out`. */
 	push(b: number, out: Emit[]): void;
 	reset(): void;
 }
+
+export type { RingStats };
 
 /**
  * Decode the 10 bytes at the front of a ring, if and only if they form a frame this parser is

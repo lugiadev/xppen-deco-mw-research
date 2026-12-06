@@ -91,20 +91,19 @@ export class EngineParser implements Parser {
 		if (count === 0) return false;
 		const b0 = this.ring.at(0);
 
-		// --- header test (0x08009914 LDRSB, then the table at 0x080099F0) ---
+		// --- 0x08009914 LDRSB: bit 7 clear is a data byte, and a data byte at offset 0 is a discard
 		this.counters.compares++;
-		if (this.s.validate === "bit7" ? b0 < 0x80 : kindFor(b0) === null && b0 !== A0_HEADER) {
-			return this.reject(1);
-		}
+		if (b0 < 0x80) return this.reject(1);
+
+		// --- 0x0800992A gate A
 		this.counters.compares++;
 		if (count < GATE_A) return false;
 
 		if (this.state !== 0) return this.handshake();
 
-		// The 0xA0 arm keeps stock's shape unless the variant drops it: gate A, a 10-byte copy, and
-		// it consumes whatever is buffered rather than exactly ten.
+		// --- 0x080099A0 the 0xA0 arm: gate A only, then a 10-byte copy, then the buffer goes.
 		this.counters.compares++;
-		if (this.s.a0SourceArm !== false && b0 === A0_HEADER) {
+		if (b0 === A0_HEADER && this.s.a0SourceArm !== false) {
 			this.idSeen = 1;
 			this.idle = 0;
 			this.counters.dropped += count;
@@ -112,8 +111,15 @@ export class EngineParser implements Parser {
 			return true;
 		}
 
-		// --- close test ---
+		// --- the 58-case table at 0x080099F0. Stock consults it only after gate B; a variant that
+		// claims header validation has to consult it before it has paid for ten bytes of buffer.
+		const live = kindFor(b0) !== null;
+		this.counters.compares++;
+		if (!live && this.s.validate !== "bit7") return this.reject(1);
+
+		// --- close test
 		if (this.s.close === "header") {
+			if (!live) return this.reject(1);
 			const j = this.firstHeaderInside();
 			if (j > 0) {
 				// A header arrived before the tenth byte: the frame at the front is short. It cannot be
@@ -138,6 +144,7 @@ export class EngineParser implements Parser {
 		} else {
 			this.counters.compares++;
 			if (count < GATE_B) return false;
+			if (!live) return this.reject(1);
 			if (this.s.validate === "clean" && this.firstHeaderInside() > 0) {
 				// a live header inside the window means the ten-byte boundary is not a frame boundary
 				return this.reject(1);

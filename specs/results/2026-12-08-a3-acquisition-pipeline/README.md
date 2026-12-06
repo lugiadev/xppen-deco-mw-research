@@ -14,7 +14,7 @@ evidence:
   - "device: artifacts/captures/p1-20261206T020502Z-usbpcap-winB.pcap"
   - "device: artifacts/captures/p1-20261206T020502Z-usbpcap-winC.pcap"
   - "device: artifacts/captures/p1-20261206T020502Z-usbpcap-winD.pcap"
-  - "offline: scripts/pipeline/run.ts — 9,677 captured reports replayed through 12 architectures; bun test scripts/pipeline"
+  - "offline: scripts/pipeline/run.ts — 9,677 captured reports replayed through 12 architectures; bytes 10-11 = 0x00 in 9,677/9,677; bun test scripts/pipeline"
   - "static: specs/results/2026-12-06-p4-latency-decomposition/README.md"
   - "static: specs/results/2026-12-06-campaign-unlock-scatterload/README.md — 115200 default, 19200 override"
 ---
@@ -65,8 +65,6 @@ mean interval is 4.7414 ms = **91.04 bit-times** (FACT, p4 §2.1).
     stock emits    211.0 / 210.9 / 182.0 / 202.3 per window
     utilisation    98.9 % in windows A and B
 
-Baud, cap and the busy gate are wired; the missing piece is the wire's own record count.
-
 **Stock is not under-sampling the wire; it is the wire.** Any pipeline that emits more than 211
 reports per second at 19200 is either re-sending a report it already sent or inventing one. This
 single line decides most of the table in §5: architecture can move *when* a sample is delivered,
@@ -77,6 +75,7 @@ never *how many* samples exist.
 `scripts/pipeline/` is a discrete-event engine: one producer grid, one consumer grid, an
 architecture between them. Producer events are samples available at the MCU boundary; consumer
 events are host IN tokens (1 kHz, the `bInterval = 1` floor from EP 0x83's descriptor).
+
 - **REAL** rows are driven by the 9,677 pen reports in the four captures, replayed one window at
   a time and pooled by concatenating per-delivery age samples (never by running one stream with
   fake gaps in it).
@@ -103,8 +102,8 @@ Parser fills a newest-priority bank (8 slots, drop-oldest); a SOF-clocked emitte
 per host frame. Measured on a 5 s **SYNTHETIC** 6:1 burst: **1,437 of 5,000 host frames carried
 more than one report, 137 carried none** — the "zero or several" property, exercised.
 
-Latency = 52 µs detect + bank wait (0–1 ms) + poll. Cycles = 642 build + 18 bank + 90/frame. RAM
-= 256 + 128 B (frees 2,472 B of the stock 2,600 B report rings). Host clock: SOF, so no second
+Latency = 52 µs detect + bank wait (0–1 ms) + poll. Cycles = 642 build + 18 bank + 70/frame.
+Report-side RAM 128 B, which frees 2,472 B of the stock 2,600 B. Host clock: SOF, so no second
 oscillator. Failure modes: bank overflow beyond 8 samples/frame (drop-oldest, counted); a stall
 that outlives the bank loses intermediates but never the newest.
 
@@ -116,12 +115,12 @@ producer outruns the consumer — §5.3, 38,220 emitted / 0 lost / 0.55 ms again
 
 Exactly one emission per host frame, taking the freshest sample; silent when nothing is new.
 Latency identical to stock *by construction*: the stock busy gate already stages one report and
-one report leaves per token. Cycles 642 + 90/frame. Report-side RAM 16 B (2,584 B freed).
+one report leaves per token. Cycles 642 + 70/frame. Report-side RAM 16 B (2,584 B freed).
 
 **Against stock:** equal on the captured grid to three decimal places, and better only when the
 stock rings hold more than one record. Stock's queue peaked at **1** in the model and is reported
-at **≤ 2** on hardware, so at 19200 that difference is worth ~0.1 ms at most and 0.0 ms in
-practice. The interesting case is §5.3: 0.45 ms vs 99.6 ms.
+at **≤ 2** on hardware, so at 19200 the difference is worth ~0.1 ms at most. The interesting case
+is §5.3: 0.45 ms vs 99.6 ms.
 
 ### 4.3 Timestamped sample management
 
@@ -156,7 +155,7 @@ worth building.
 CPU: 1,920 B/s × 60 = 115 k cycles/s becomes 213 IDLE IRQs + 15 half-transfer IRQs ≈ **31 k**, a
 saving of **84 k cycles/s = 0.12 pp**. At 19200 that is the whole prize — there is no interrupt
 starvation to rescue because the ISR load is 0.16 %. At 115200 it would be 0.96 % and the case
-would be 8× stronger.
+would be six times stronger.
 
 Loss modes it does **not** remove: the 256 B ring still overwrites after 133 ms of starvation
 (same headroom as stock), framing and overrun errors still need the parser, and DMA adds two of
@@ -171,7 +170,7 @@ the receiver or the first record lands in the wrong place.
 | --- | --- | --- | --- |
 | RTX5 as-is | untouched — parser is in the RX ISR, no thread hop | 0 | identical (this *is* stock) |
 | Bare-metal superloop, USB ISR unchanged | untouched | **−0.28 pp** (the 1 kHz tick) | bit-identical |
-| SOF-driven emitter | one ISR per 1 ms frame | −0.18 pp + 90 cycles/frame | identical ages, defined emission phase |
+| SOF-driven emitter | orthogonal: one extra ISR per 1 ms frame | +70 cycles/frame | identical ages, defined emission phase |
 
 The tick is the largest single CPU line item on the pen path and it is not on the pen path. That
 is the whole scheduling result: **removing RTX saves more CPU than removing the UART ISR**, and
@@ -248,19 +247,13 @@ a 213.3/s ceiling. It prices the architectures for the post-baud-change machine.
 | a1-decoupled | 38220 | 0.554 | 1.00 | 0.459 | 805 | 1.42 | 0 | 0 |
 | a2-sof-newest | 29172 | 0.446 | 0.811 | 0.459 | 833 | 1.12 | 9048 | 0 |
 | a3-timestamped | 29172 | 0.446 | 0.811 | 0.459 | 857 | 1.16 | 9048 | 0 |
-| a4-dma-idle | 29172 | 0.446 | 0.811 | 0.459 | 746 | 1.01 | 9048 | 0 |
 
 This is the only table where the answer to "which architecture is freshest" changes: **A1**, by
 two orders of magnitude. Stock's 100-deep ring becomes a 100 ms delay line; a depth-1 newest
 mailbox cannot. A2 ties A1 on age and loses 9,048 samples, which is the correct trade only if the
 consumer wants currency over continuity.
 
-### 5.4 Consumer slower than producer
-
-Age p50 2.97 / 7.98 / 37.97 ms for drop-oldest/1, drop-newest/1 and drop-newest/4 at equal loss
-rates — the table above.
-
-### 5.5 Emission-clock drift (1 kHz emitter vs 1 kHz host grid)
+### 5.4 Emission-clock drift (1 kHz emitter vs 1 kHz host grid)
 
 | clock source | error | slips per 30 s | consequence |
 | --- | --- | ---: | --- |
@@ -285,16 +278,11 @@ The engineering answer is in three parts, and none of them is "reject the design
 
 Everything above hinges on one unmeasured quantity: **how many records the digitiser puts on the
 wire per 4.716 ms frame.** At 19200 with 9 B frames it cannot exceed 213.3/s, so if the stock
-firmware is dropping samples the only fix is a baud change. Two instruments settle it, neither
-used here:
-
-- **XB: USART2 frame census.** Logic analyser on USART2 RX (or a passive tap), 10 s of pen-down
-  sweeping, count records per frame by inter-record gap. Settles XH-02 directly.
-- **or** the baud-change patch at 0x08007614 plus a USBPcap window: if the emitted rate rises
-  above 213/s with the report payloads unchanged, the firmware was the cap, not the panel.
-
-Until one of them runs, "one record per frame" is a **FACT about the firmware's call-site count**
-and an **INFERENCE about the wire**.
+firmware is dropping samples the only fix is a baud change. Two instruments settle it, neither used here: a **logic analyser on USART2 RX** counting records
+per frame by inter-record gap (settles XH-02 directly), or the baud-change patch at 0x08007614
+plus a USBPcap window — if the emitted rate rises above 213/s with the payloads unchanged, the
+firmware was the cap, not the panel. Until one of them runs, "one record per frame" is a **FACT
+about the firmware's call-site count** and an **INFERENCE about the wire**.
 
 ## 7. Files
 

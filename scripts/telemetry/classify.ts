@@ -160,3 +160,109 @@ export function score(scheme: Scheme, reports: Built[]): Score {
 	s.accuracy /= Math.max(1, s.intervals);
 	return s;
 }
+
+/**
+ * An episode is a maximal run of adjacent intervals in which something went wrong. This is the
+ * unit an operator actually reads: "between 4.2 s and 4.3 s the stream stalled — why?".
+ *
+ * Episode-level scoring is not a convenience. A lost byte delays one parse by a whole frame
+ * period, so the *first* interval of that event is byte-for-byte identical to a panel skip; the
+ * counters separate the two only once the following intervals are included.
+ */
+export interface Episode {
+	from: number;
+	to: number;
+	received: number;
+	dSeq: number;
+	dWaste: number;
+	slots: number;
+	truth: Truth;
+	predicted: { panel: Verdict; bridge: Verdict; host: Verdict };
+}
+
+export function episodes(scheme: Scheme, reports: Built[]): Episode[] {
+	const delivered = reports.filter((r) => r.delivered);
+	if (delivered.length < 2) return [];
+	const m = MODULUS[scheme] ?? { seq: 0, waste: 0 };
+	const out: Episode[] = [];
+	let open: Episode | null = null;
+	for (let i = 1; i < delivered.length; i++) {
+		const prev = delivered[i - 1]!;
+		const next = delivered[i]!;
+		const truth = truthBetween(prev, next);
+		const any = truth.panel || truth.bridge || truth.host;
+		if (!any) {
+			if (open) out.push(open);
+			open = null;
+			continue;
+		}
+		if (!open) {
+			open = {
+				from: prev.arrivalUs,
+				to: next.arrivalUs,
+				received: 1,
+				dSeq: 0,
+				dWaste: 0,
+				slots: 0,
+				truth: { panel: false, bridge: false, host: false },
+				predicted: { panel: null, bridge: null, host: null },
+			};
+			open.dSeq = ((next.seq - prev.seq) % (m.seq || 1) + (m.seq || 1)) % (m.seq || 1);
+			open.dWaste = ((next.waste - prev.waste) % (m.waste || 1) + (m.waste || 1)) % (m.waste || 1);
+		} else {
+			open.dSeq = (open.dSeq + (next.seq - prev.seq)) % (m.seq || 1);
+			open.dWaste = (open.dWaste + (next.waste - prev.waste)) % (m.waste || 1);
+		}
+		open.to = next.arrivalUs;
+		open.received++;
+		open.truth.panel ||= truth.panel;
+		open.truth.bridge ||= truth.bridge;
+		open.truth.host ||= truth.host;
+	}
+	if (open) out.push(open);
+
+	for (const e of out) {
+		const nominal = delivered[0]!.nominalGapUs;
+		e.slots = Math.max(1, Math.round((e.to - e.from) / nominal));
+		const canSeq = m.seq > 0;
+		const canWaste = m.waste > 0;
+		// Reports built minus reports received: anything above that was built and never delivered.
+		e.predicted.host = canSeq ? e.dSeq > e.received : null;
+		e.predicted.bridge = canWaste ? e.dWaste > 0 : null;
+		if (canWaste && canSeq) {
+			const silent = e.dWaste === 0 && e.dSeq <= e.slots;
+			e.predicted.panel = e.slots > 1 && silent;
+		} else if (canWaste) {
+			e.predicted.panel = e.dWaste === 0 && e.slots > 1;
+		}
+	}
+	return out;
+}
+
+export interface EpisodeScore {
+	scheme: Scheme;
+	episodes: number;
+	exact: number;
+	byKind: Record<string, { n: number; caught: number; wrong: number }>;
+}
+
+export function scoreEpisodes(scheme: Scheme, reports: Built[]): EpisodeScore {
+	const eps = episodes(scheme, reports);
+	const s: EpisodeScore = { scheme, episodes: eps.length, exact: 0, byKind: {} };
+	for (const e of eps) {
+		const kind = `${e.truth.panel ? "P" : ""}${e.truth.bridge ? "B" : ""}${e.truth.host ? "H" : ""}` || "none";
+		const bucket = (s.byKind[kind] ??= { n: 0, caught: 0, wrong: 0 });
+		bucket.n++;
+		const ok =
+			(e.predicted.panel === null || e.predicted.panel === e.truth.panel) &&
+			(e.predicted.bridge === null || e.predicted.bridge === e.truth.bridge) &&
+			(e.predicted.host === null || e.predicted.host === e.truth.host);
+		if (ok) {
+			bucket.caught++;
+			s.exact++;
+		} else {
+			bucket.wrong++;
+		}
+	}
+	return s;
+}

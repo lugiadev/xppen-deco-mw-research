@@ -129,3 +129,42 @@ export function charLossBursty(
 	}
 	return { out: keep.subarray(0, n), events };
 }
+
+/**
+ * `charLoss` with provenance: `orig[i]` is the offset in the undamaged stream that kept byte `i`
+ * came from. Without it a caller can see that a report was emitted but not which frame slot it
+ * landed in, and a phantom that fills a slot looks the same as a good report.
+ */
+export function charLossTracked(
+	bytes: Uint8Array,
+	p: number,
+	rng: Rng,
+): { out: Uint8Array; orig: Int32Array; dropped: number } {
+	const keep = new Uint8Array(bytes.length);
+	const orig = new Int32Array(bytes.length);
+	let n = 0;
+	for (let i = 0; i < bytes.length; i++) {
+		if (rng.bernoulli(p)) continue;
+		keep[n] = bytes[i]!;
+		orig[n] = i;
+		n++;
+	}
+	return { out: keep.subarray(0, n), orig: orig.subarray(0, n), dropped: bytes.length - n };
+}
+
+/** Single-character drop with provenance. */
+export function charDropTracked(
+	bytes: Uint8Array,
+	at: number,
+): { out: Uint8Array; orig: Int32Array } {
+	const out = new Uint8Array(bytes.length - 1);
+	const orig = new Int32Array(bytes.length - 1);
+	let n = 0;
+	for (let i = 0; i < bytes.length; i++) {
+		if (i === at) continue;
+		out[n] = bytes[i]!;
+		orig[n] = i;
+		n++;
+	}
+	return { out, orig };
+}

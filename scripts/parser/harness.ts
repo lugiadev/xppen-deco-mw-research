@@ -21,6 +21,7 @@
 
 import type { Counters, Emit, Parser } from "./contract.ts";
 import { reportKey } from "./geometry.ts";
+import type { RingStats } from "./ring.ts";
 
 export interface Run {
 	name: string;
@@ -31,7 +32,10 @@ export interface Run {
 	lost: number;
 	phantom: number;
 	unresolved: number;
+	/** emits per original frame index; -1 entries are emits that landed nowhere identifiable */
+	emitsByFrame: Int32Array;
 	counters: Counters;
+	ring: RingStats;
 }
 
 export interface AlignResult {
@@ -84,6 +88,12 @@ export function align(
 
 export interface RigOpts {
 	look?: number;
+	/**
+	 * For each byte of the stream handed to the parser, the byte offset it had in the undamaged
+	 * stream. Required to say which *frame slot* an emit landed in, which is the only thing the host
+	 * can observe: a phantom report fills a slot, so it hides a loss from the host while corrupting it.
+	 */
+	origIndex?: Int32Array;
 }
 
 /** Drive `p` over `bytes` and account the result against `truth`. */
@@ -96,10 +106,18 @@ export function drive(
 	p.reset();
 	const emitted: string[] = [];
 	const out: Emit[] = [];
+	const byFrame = new Int32Array(truth.length).fill(0);
 	for (let i = 0; i < bytes.length; i++) {
 		out.length = 0;
 		p.push(bytes[i]!, out);
-		for (const e of out) emitted.push(reportKey(e.report));
+		for (const e of out) {
+			emitted.push(reportKey(e.report));
+			if (opts.origIndex) {
+				const orig = opts.origIndex[i] ?? -1;
+				const f = orig >= 0 ? Math.floor(orig / 10) : -1;
+				if (f >= 0 && f < truth.length) byFrame[f]!++;
+			}
+		}
 	}
 	const a = align(truth, emitted, opts.look ?? 8);
 	return {
@@ -111,7 +129,9 @@ export function drive(
 		lost: truth.length - a.recovered,
 		phantom: emitted.length - a.recovered,
 		unresolved: a.unresolved,
+		emitsByFrame: byFrame,
 		counters: { ...p.counters },
+		ring: { ...p.ring.stats },
 	};
 }
 
@@ -203,4 +223,42 @@ export function holes(occ: readonly boolean[]): Map<number, number> {
 	}
 	if (k > 0) out.set(k, (out.get(k) ?? 0) + 1);
 	return out;
+}
+
+export interface Observable {
+	/** frames in which the host received no report at all */
+	slotsMissing: number;
+	/** run lengths of empty slots, i.e. what a gap count over the captured stream sees */
+	holes: Map<number, number>;
+}
+
+/**
+ * The loss as the host can see it. A phantom report occupies a slot, so it hides a loss from any
+ * gap-counting instrument while corrupting the coordinate in it. This is why the dossier reports
+ * both `lost` (frames whose data never arrived) and `slotsMissing` (slots the host saw as empty).
+ */
+export function observable(run: Run): Observable {
+	const holes = new Map<number, number>();
+	let slotsMissing = 0;
+	let k = 0;
+	for (let i = 0; i < run.emitsByFrame.length; i++) {
+		if (run.emitsByFrame[i]! > 0) {
+			if (k > 0) {
+				holes.set(k, (holes.get(k) ?? 0) + 1);
+				k = 0;
+			}
+			continue;
+		}
+		slotsMissing++;
+		k++;
+	}
+	if (k > 0) holes.set(k, (holes.get(k) ?? 0) + 1);
+	return { slotsMissing, holes };
+}
+
+export function holeTable(m: Map<number, number>): string {
+	return [...m.entries()]
+		.sort((a, b) => a[0] - b[0])
+		.map(([k, v]) => `${k}:${v}`)
+		.join(" ");
 }

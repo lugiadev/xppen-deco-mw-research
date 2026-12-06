@@ -1700,3 +1700,32 @@ C2 reaches CL-79 independently and adds a free falsifier:
 > the link and the scan are independent domains and the 5.46× headroom is **unusable**.
 
 That experiment needs no new capability — only the existing open command.
+
+## CL-105 — Clock scaling buys nothing, and the tier list is USB-shaped · **resolved**
+
+Two results from C3, both decisive for the clock branch.
+
+**The hypothesis is confirmed.** The five supported tiers are exactly the SYSCLK values from which 48 MHz USB
+Full Speed derives by a clean divider (÷1.0, ÷1.5, ÷2.0, ÷2.5, ÷3.0). **The tier list is the set of USB-clean
+frequencies, not a performance ladder** — which answers "why not 150 MHz" without invoking power or thermals.
+Every tier is reachable from the 12 MHz HSE with an integer multiplier (×4, ×6, ×8, ×10, ×12), needs no
+`PLLXTPRE`, and keeps USB exact.
+
+**And none of them buys a sample:**
+
+| Quantity | Value |
+|---|---:|
+| Stock per-report compute | 642 cycles = **0.189 %** of a frame at 72 MHz |
+| Emission rate at which the MCU would bind | **188,324 rep/s** at 72 MHz |
+| Worst-case fetch model | 37,383 rep/s — still 37× the USB ceiling |
+| **USB Full Speed ceiling**, one IN endpoint | **1,000 rep/s** |
+| Panel's own cadence | 211 rep/s |
+| **Panel inter-sample interval, 72 → 144 MHz** | **4.739 ms → 4.739 ms** |
+
+**The MCU would not become the constraint until ~188,000 reports/s — 188× the USB ceiling and 892× the panel's
+rate.** A 1,000 Hz emitter with a cubic resampler costs **0.735 %** of 72 MHz and **0.368 %** of 144 MHz. Every
+redesign item C3 priced (cubic, linear, smoothed extrapolation, parser rewrite, DMA RX, per-frame timestamp,
+bare-metal SOF scheduler) fits inside 1 % at **48 MHz**, the lowest tier.
+
+**Clock scaling is closed. It cannot help, and the numbers say so by two orders of magnitude at the lowest
+supported tier.**

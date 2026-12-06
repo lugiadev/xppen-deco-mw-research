@@ -158,7 +158,9 @@ export function simulate(opts: SimOptions): SimResult {
 
 	const ring = { bytes: new Uint8Array(256), count: 0 };
 	const built: Built[] = [];
-	const truth: Truth = { panelSkipped: skip.size, bytesLostOnWire: 0, bytesDiscarded: 0, reportsNotDelivered: 0 };
+	const truth: Truth = { panelSkipped: 0, bytesLostOnWire: 0, bytesDiscarded: 0, reportsNotDelivered: 0 };
+	const skipTimes = [...skip].map((k) => k * periodUs).sort((a, b) => a - b);
+	let skipIdx = 0;
 	const counters = { framesEmitted: emitted, framesParsed: 0, bytesOnWire: wire.length, bytesReceived: 0, discarded: 0 };
 	let seq = 0;
 	let waste = 0;
@@ -206,6 +208,10 @@ export function simulate(opts: SimOptions): SimResult {
 			continue;
 		}
 		if (parseUntil >= 0) clearRing(parseUntil);
+		while (skipIdx < skipTimes.length && skipTimes[skipIdx]! <= byte.tUs) {
+			truth.panelSkipped++;
+			skipIdx++;
+		}
 
 		if (!lost.has(`${byte.frame}:${byte.index}`)) {
 			ring.bytes[ring.count & 0xff] = byte.value;
@@ -228,6 +234,10 @@ export function simulate(opts: SimOptions): SimResult {
 		}
 	}
 	if (parseUntil >= 0) clearRing(parseUntil);
+	while (skipIdx < skipTimes.length) {
+		truth.panelSkipped++;
+		skipIdx++;
+	}
 
 	return { built, counters, timing };
 }
