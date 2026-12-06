@@ -23,7 +23,7 @@ import {
 	rangeCrcRequest,
 	splitReports,
 } from "./protocol";
-import { ask, bytesEqual, freshDevice, send, stockApp, stockFlash, stockImage } from "./fixtures";
+import { bytesEqual, freshDevice, send, stockApp, stockFlash, stockImage } from "./fixtures";
 
 describe("command 1", () => {
 	test("replies {1, 1, 0} — three bytes, status and state", () => {

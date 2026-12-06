@@ -228,6 +228,25 @@ def run(new, old, md, quiet=False):
     return results, out
 
 
+def encode_bw(at, target):
+    """Thumb-2 `B.W target`, from the same definition `scripts/build/thumb.ts` uses.
+
+    Second halfword base is 0x9000 for B.W and 0xD000 for BL; the self-test needs the branch form,
+    because a BL would be recorded as a call and the corrupted cave would not be the only failure.
+    """
+    d = (target & ~1) - (at + 4)
+    if d < -0x1000000 or d > 0xFFFFFE:
+        raise ValueError(f"B.W target out of range: 0x{target:08x}")
+    s = 1 if d < 0 else 0
+    i1 = (d >> 23) & 1
+    i2 = (d >> 22) & 1
+    j1 = (i1 ^ s ^ 1) & 1
+    j2 = (i2 ^ s ^ 1) & 1
+    hw1 = 0xF000 | (s << 10) | ((d >> 12) & 0x3FF)
+    hw2 = 0x9000 | (j1 << 13) | (j2 << 11) | ((d >> 1) & 0x7FF)
+    return struct.pack("<HH", hw1, hw2)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("built")
@@ -267,18 +286,30 @@ def main():
         ("vector-table-reset", lambda i: put(i, 0x08003804, struct.pack("<I", 0x08003001))),
         ("scatter-volume-untouched", lambda i: put(i, 0x0800A900, b"\x00")),
         ("changed-bytes-in-writable-flash", lambda i: put(i, 0x08003500, b"\x00")),
-        ("region 0x0800f400 has no undefined instruction",
-         # udf #0 at the head of the builder cave
-         lambda i: put(i, 0x0800F400, b"\x00\xde")),
-        ("branch 0x0800f400 target inside the image",
-         # b.w 0x0800f400 -> 0x08100000, past the end of a 128 KiB image
-         lambda i: put(i, 0x0800F400, b"\xf0\xf0\xfe\xbd")),
-        ("literal at 0x0800f43c holds an address",
-         lambda i: put(i, 0x0800F43C, struct.pack("<I", 0xDEADBEEF))),
         ("branch 0x08006a54 lands on bytes this build wrote",
          # bl 0x08006a54 -> 0x08010000, free flash this build never touched
          lambda i: put(i, 0x08006A54, b"\x09\xf0\xd4\xfa")),
     ]
+    # The three code-shaped corruptions have to land on a cave *this image* wrote, or the check they
+    # name is never created. Deriving the address beats naming one: a case pinned to 0x0800F400 only
+    # proves anything about builds that happen to use 0x0800F400, and silently stops proving it for
+    # every other build. The first changed run in free flash is a cave by construction.
+    cave_runs = [(BASE + a, BASE + b) for a, b in changed_runs(new, old) if FREE_LO <= BASE + a <= FREE_HI]
+    if not cave_runs:
+        print("  --    no cave in free flash: the code-shaped cases do not apply")
+    else:
+        cave = cave_runs[0][0]
+        cave += (4 - cave % 4) % 4  # a Thumb `ldr rD,[pc,#0]` pool starts on a 4-byte boundary
+        cases += [
+            (f"region 0x{cave:08x} has no undefined instruction",
+             lambda i, c=cave: put(i, c, b"\x00\xde")),
+            (f"branch 0x{cave:08x} target inside the image",
+             # 4 MiB ahead: inside B.W range, outside a 128 KiB image
+             lambda i, c=cave: put(i, c, encode_bw(c, c + 0x400000))),
+            (f"literal at 0x{cave + 4:08x} holds an address",
+             # plant a real pool: `ldr r0,[pc,#0]` at the cave head, then a word nothing points at
+             lambda i, c=cave: put(i, c, b"\x00\x48" + struct.pack("<I", 0xDEADBEEF))),
+        ]
     print("self-test: each corruption must be caught by its named check\n")
     bad = 0
     for label, corrupt in cases:

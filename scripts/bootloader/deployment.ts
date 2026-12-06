@@ -17,62 +17,20 @@
 // bisection, which is why the vendor tool takes minutes for 128 KiB.
 
 import { RECORD, encodeRange, encodeRecord } from "./hexrecords";
+import { ERASE_END, STORE_BASE, STORE_PAGE_SIZE, buildRecord } from "./flash";
 import {
-	APP_BASE,
-	ERASE_END,
-	FLASH_BASE,
-	PAGE_SIZE,
-	PROGRAM_LIMIT,
-	STORE_BASE,
-	STORE_PAGE_SIZE,
-	buildRecord,
-} from "./flash";
-import {
-	buildFrame,
 	crc16,
 	eraseRequest,
 	finalizeRequest,
-	infoRequest,
 	parseEraseReply,
-	parseInfoReply,
 	parseProgramReply,
-	parseRangeCrcReply,
-	parseReport,
 	programRequest,
-	rangeCrcRequest,
-	splitReports,
 	type InfoReply,
 } from "./protocol";
+import { Session, type Transport } from "./transport";
+import { preflight } from "./preflight";
 
-export interface Transport {
-	/** Send one frame; the transport is responsible for its own 64-byte report splitting. */
-	send(frame: Uint8Array): void;
-	/** Next IN report, or null when the device has said nothing. */
-	poll(): Uint8Array | null;
-	/** What the device is enumerating as right now: "28BD:FFF1", "28BD:0936", or "". */
-	identity(): string;
-}
-
-export class MockTransport implements Transport {
-	private queue: Uint8Array[] = [];
-
-	constructor(private readonly device: { send(report: Uint8Array): Uint8Array | null; enumerated: string }) {}
-
-	send(frame: Uint8Array): void {
-		for (const report of splitReports(frame)) {
-			const reply = this.device.send(report);
-			if (reply) this.queue.push(reply);
-		}
-	}
-
-	poll(): Uint8Array | null {
-		return this.queue.shift() ?? null;
-	}
-
-	identity(): string {
-		return this.device.enumerated;
-	}
-}
+export { preflight } from "./preflight";
 
 export interface StepResult {
 	name: string;
@@ -113,50 +71,6 @@ export const DEFAULTS = {
 	verifySpan: 0x4000,
 } as const;
 
-/** Checks that need no device at all, run before a single frame is sent. */
-export function preflight(plan: DeployPlan): StepResult[] {
-	const steps: StepResult[] = [];
-	const { start, image } = plan;
-	const end = start + image.length;
-
-	const push = (name: string, ok: boolean, detail: string) => steps.push({ name, ok, detail });
-
-	push("aligned-start", start % 4 === 0, `start 0x${start.toString(16)} must be 4-aligned (word stores at 0x0800061E)`);
-	push(
-		"aligned-length",
-		image.length % 4 === 0,
-		`length ${image.length} must be a multiple of 4 (tail words are padded from the stack at 0x08002DB6)`,
-	);
-	push(
-		"inside-program-window",
-		start >= APP_BASE && end <= PROGRAM_LIMIT,
-		`0x${start.toString(16)}..0x${end.toString(16)} must sit inside 0x${APP_BASE.toString(16)}..0x${PROGRAM_LIMIT.toString(16)} (0x08002DA8)`,
-	);
-	if (plan.requireErasable) {
-		push(
-			"inside-erase-window",
-			end <= ERASE_END,
-			`0x${end.toString(16)} must not exceed 0x${ERASE_END.toString(16)}: above it flash can be written and never erased again (0x08002D28)`,
-		);
-	}
-	if (start === APP_BASE && image.length >= 8) {
-		const view = new DataView(image.buffer, image.byteOffset, image.byteLength);
-		const sp = view.getUint32(0, true);
-		const reset = view.getUint32(4, true);
-		push(
-			"stack-pointer-gate",
-			(sp & 0x2ffe0000) >>> 0 === 0x20000000,
-			`initial SP 0x${sp.toString(16)} ${(sp & 0x2ffe0000) >>> 0 === 0x20000000 ? "passes" : "fails"} the gate at 0x08002716`,
-		);
-		push(
-			"reset-vector",
-			(reset & 1) === 1 && reset >= APP_BASE && reset < PROGRAM_LIMIT,
-			`reset vector 0x${reset.toString(16)} must be odd and inside the application window; a passing gate with a bad vector is the one-way door`,
-		);
-	}
-	return steps;
-}
-
 function concat(parts: Uint8Array[]): Uint8Array {
 	const total = parts.reduce((n, p) => n + p.length, 0);
 	const out = new Uint8Array(total);
@@ -171,29 +85,6 @@ function concat(parts: Uint8Array[]): Uint8Array {
 function crcOfBlank(length: number): number {
 	return crc16(new Uint8Array(length).fill(0xff));
 }
-
-class Session {
-	constructor(private readonly transport: Transport) {}
-
-	/** Send a frame and wait for its reply; null means the device said nothing. */
-	request(payload: Uint8Array): Uint8Array | null {
-		this.transport.send(buildFrame(payload));
-		const report = this.transport.poll();
-		if (!report) return null;
-		return parseReport(report);
-	}
-
-	info(): InfoReply | null {
-		const reply = this.request(infoRequest());
-		return reply ? parseInfoReply(reply) : null;
-	}
-
-	rangeCrc(address: number, length: number): number | null {
-		const reply = this.request(rangeCrcRequest(address, length));
-		return reply ? parseRangeCrcReply(reply) : null;
-	}
-}
-
 
 /**
  * Cut a byte range into command-3 payloads.

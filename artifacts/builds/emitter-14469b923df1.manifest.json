@@ -2566,7 +2566,7 @@
     "unaccounted": []
   },
   "build": {
-    "timestamp": "2026-12-06T10:53:39.869Z",
+    "timestamp": "2026-12-06T10:59:24.949Z",
     "tool": "scripts/build/build.ts",
     "runtime": {
       "bun": "1.4.0",

@@ -14,7 +14,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { APP_BASE, FlashModel, readStore } from "./flash";
-import { MockTransport, blankCrc, deploy, programFrames, type DeployPlan } from "./deployment";
+import { blankCrc, deploy, programFrames, type DeployPlan } from "./deployment";
+import { MockTransport } from "./transport";
 import {
 	buildFrame,
 	eraseRequest,

@@ -2054,3 +2054,54 @@ understates interpolation's real error **4×**, because a real stall advances 1.
   survive measurement either.
 - **Cadence: 500 Hz is the knee.** 250→500 saves 1.50 mm (hold) / 1.14 mm (extrap); 500→1000 saves 0.32 / 0.48.
   Above 1000 Hz there is no frame to gain.
+
+## CL-116 — Track B: the framed protocol exists, and it has nine silent-failure paths
+
+The host-side protocol is implemented (`scripts/bootloader/`, 14 modules, 71 tests) and every byte is cited to a
+disassembly address and re-decoded with Capstone before being written.
+
+| cmd | request | reply | what the reply actually is |
+|---|---|---|---|
+| 1 info | `{01}` | `{01,01,00}` len 3 | the only reply with room for a second field |
+| 2 erase | `{02}` | `{02}` len 1 | the status byte at `0x08002D32` sits **outside** the length set at `0x08002D1C` |
+| 3 program | `{03, records…}` | `{03}` len 1 | walker loop-exit at `0x08002E3A` — **same reply for written and skipped** |
+| 4 range CRC | `{04, addr:u32, len:u16}` | `{04, crc_lo, crc_hi}` | `LDRH.W` at `0x08002E1E` — **the only instrument on the device** |
+| 5 finalize | `{05}` | none | `0x08002BAC` never returns on a passing gate |
+
+### The nine-row silent-failure matrix
+
+| # | Injected | Host sees | Device state | Caught by | Recoverable |
+|---|---|---|---|---|---|
+| 1 | record `sum8` wrong | `{03}` | 32 B never written | cmd 4 | yes |
+| 2 | record below `0x08003800` | `{03}` | nothing written | cmd 4 | yes |
+| 3 | program, no erase | `{03}` per frame | every non-blank word PGERR'd | cmd 4 | yes |
+| 4 | one OUT report dropped | silence | whole frame's span missing | cmd 4 / missing ack | yes |
+| **5** | **skipped record above the SP word** | **`{03}`** | **gate still passes, jumps into `0xFF`** | **nothing** | **no** |
+| 6 | cmd 5 on an erased app | silence | gate refused, stays in DFI | re-enumeration | yes |
+| 7 | one page erase fails | `{02}` | page keeps its content | cmd 4 vs blank CRC | yes |
+| 8 | cmd 4 over `0x20000` | `{04,00,00}` | unchanged | nothing | n/a |
+| **9** | **store before/after erase** | `{02}` | **records gone, no read path** | fingerprint only | **no** |
+
+**Row 5 is the one-way door, isolated and named.** A single skipped record above the SP word leaves the boot gate
+passing into erased flash. **Nothing detects it.** That is exactly the failure the release gate was worried about,
+and it is now a specific, testable condition rather than a general unease.
+
+**Row 8 reconstructs the vendor's own recorded failure.** The length field is 16-bit; `0x20000` truncates to
+`0x0000`; CRC of zero bytes is `0x0000`. **`XA-e9f12ebab458`'s "Device range CRC: 0x0000" was never a firmware
+fault** — independent confirmation of CL-14, arrived at from the host side.
+
+### Settings preservation, resolved in detail
+
+Erase is `sub_80023F8(0x08003800, 0x6F)` — 111 pages ending `0x0801F400`. **The store's two pages are pages 98–99
+of that run**, so both are wiped, *including the state-3 record the same command writes first at `0x08002D22`*.
+
+`sub_80026D0` returns the **first** valid match over 32 slots of page 1 only; page 2 is a journal replayed at
+`0x08002810`. **So a restored id-1 record is shadowed by anything appended below it later — and `cmd 5` appends
+exactly that.**
+
+### What still needs hardware or vendor support
+
+OUT ring depth (the `0x20000224` initialiser is absent; depth guessed at 4) · what a rejected word program does to
+the word · the GPIO read twice at `0x080029F8`/`0x08002A2E` (which signal, which polarity) · whether early
+application re-arms the latch · erase and program timing · whether the bootloader answers after a full erase ·
+any byte-exact read-back · the vendor tool's real frame sequence.

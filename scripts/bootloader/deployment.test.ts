@@ -3,7 +3,8 @@ import { describe, expect, test } from "bun:test";
 
 import { APP_BASE, ERASE_END, STORE_BASE, readStore } from "./flash";
 import { encodeRange } from "./hexrecords";
-import { MockTransport, blankCrc, deploy, preflight, type DeployPlan, type Transport } from "./deployment";
+import { blankCrc, deploy, preflight, type DeployPlan } from "./deployment";
+import { MockTransport, type Transport } from "./transport";
 import { buildFrame, crc16, parseReport, programRequest } from "./protocol";
 import { freshDevice, stockApp } from "./fixtures";
 
@@ -59,9 +60,12 @@ describe("the transaction", () => {
 		expect(result.storeCrcBefore).toBe(crc16(before));
 		const after = device.flash.read(STORE_BASE, 0x400);
 		expect(crc16(after)).not.toBe(result.storeCrcBefore!);
-		// Everything the erase blanked stays blank except the one record command 5 writes.
-		expect(after.subarray(32).every((b) => b === 0xff)).toBe(true);
-		expect(after[0]).toBe(1); // id
+		// The stock slots are blank; what is left is command 5's own record plus the one the modelled
+		// application writes when it arms the latch.
+		const live = readStore(device.flash.bytes).filter((r) => r.valid && r.slot < 32);
+		expect(live.map((r) => r.id)).toEqual([1]);
+		expect(live[0].data[0]).toBe(1);
+		expect(after.subarray(0x80).every((b) => b === 0xff)).toBe(true);
 	});
 
 	test("the erase is verified against the CRC of a blank page", () => {
@@ -124,7 +128,7 @@ describe("the transaction", () => {
 	});
 
 	test("a record can be restored into a blank slot and read back by CRC (id 5, no competition)", () => {
-		const device = freshDevice();
+		const device = freshDevice({ appRearmsLatch: false });
 		deploy(plan({ image: stockApp().subarray(0, 0x1000) }), new MockTransport(device));
 		expect(device.powerCycle()).toBe("boot");
 		const record = new Uint8Array(12);
@@ -142,7 +146,7 @@ describe("the transaction", () => {
 	});
 
 	test("restoring id 1 into a high slot is shadowed by the record command 5 appends", () => {
-		const device = freshDevice();
+		const device = freshDevice({ appRearmsLatch: false });
 		deploy(plan({ image: stockApp().subarray(0, 0x1000) }), new MockTransport(device));
 		expect(device.powerCycle()).toBe("boot");
 		const record = new Uint8Array(12);
@@ -208,19 +212,20 @@ describe("the transaction", () => {
 		expect(size).toBeLessThan(1000);
 	});
 
-	test("erase covers the store: the stock records are gone and only finalize's own record remains", () => {
+	test("erase covers the store: the stock records are gone and nothing on the wire brings them back", () => {
 		const device = freshDevice();
 		const ids = [4, 2, 1];
 		expect(ids.map((id) => device.store.find(id)?.slot)).toEqual([5, 9, 18]);
 		const result = deploy(plan({ image: stockApp().subarray(0, 0x1000) }), new MockTransport(device));
 		expect(result.ok).toBe(true);
-		// The version record (id 4) and the calibration record (id 2) were erased and nothing on the
-		// wire brings them back. Command 5 wrote a fresh id-1 record, and only that.
+		// The version record (id 4) and the calibration record (id 2) were erased. Command 5 wrote a
+		// state-0 record at slot 0; the modelled application then re-armed the latch at slot 1 (which
+		// is what invalidates slot 0), so the reader returns slot 1 with state 1.
 		expect(device.store.find(4)).toBeNull();
 		expect(device.store.find(2)).toBeNull();
 		const latch = device.store.find(1)!;
-		expect(latch.slot).toBe(0);
-		expect(latch.data[0]).toBe(0); // 0x08002BAC writes 0, not 1
+		expect(latch.slot).toBe(1);
+		expect(latch.data[0]).toBe(1);
 		expect(ERASE_END).toBeGreaterThan(STORE_BASE);
 	});
 });
