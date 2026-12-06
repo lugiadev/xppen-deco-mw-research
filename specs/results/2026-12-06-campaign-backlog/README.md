@@ -329,6 +329,44 @@ right — a serialisation-limited transmitter emits the same clean stream). Gap/
 discriminate either; it is USB-frame-quantised. **Only a change the digitiser itself honours can raise
 the rate**, which is why hardware identification is now the live front.
 
+## 6. Phase 3 — performance-limit exploration (2026-12-06, reopened by owner)
+
+The owner does not accept closure. Phase 2's conclusions describe the **known stock architecture**, not
+necessarily the hardware's absolute ceiling. The following are recorded as **distinct** and must not be
+conflated: stock manufacturer rating, firmware-imposed limits, protocol-imposed limits, documented
+controller performance, absolute physical limits. **HW0868 remains a candidate, not a finding.**
+
+| ID | Direction | Status |
+|---|---|---|
+| P3 | **CL-24** — why 183 Hz during fast sweeps; is it an avoidable limitation | active |
+| P4 | End-to-end latency decomposition, mean/p95/p99, data age at delivery | active |
+| P5 | 2048 vs 8192 pressure discrepancy → may identify the controller | active |
+| P6 | Complete HW08xx family catalogue, revisions and successors | active |
+| P7 | Is EMR sensing cadence inherently coupled to output cadence? | active |
+| P8 | Alternative transport architectures (feasibility, no hypotheticals as fact) | active |
+| P9 | Complete USART2 protocol; resettle the 9-vs-10-byte frame dispute | active |
+| P10 | Community firmware + driver archaeology (`Sayrix/xppen-firmware`, uclogic, OTD) | active |
+| P11 | Independent challenge to the entire architecture consensus | active |
+| P12 | Alternative legitimate sources for the lost TELEC internal photographs | queued |
+| P13 | Validate/expand the discrete-event simulator against competing hypotheses | queued |
+| P14 | Motion-dependent acquisition behaviour in the digitiser itself (motion → scan strategy) | queued |
+
+### Performance targets under study
+
+Recorded as research objectives, **not promised outcomes**: stable stock-rate delivery during rapid motion;
+latency and jitter reduction; genuine native throughput above 220 / 250 / 330 / 500 Hz; 1000 Hz as the
+theoretical USB Full-Speed transport target. Genuine new coordinate information always outranks repeated,
+interpolated or predicted reports. Spatial accuracy, pressure, tilt, hover, active area and existing
+functionality are preserved constraints.
+
+### Repository baseline
+
+Owner authorized local Git. Initial baseline commit **`54d26fe6e1baf8079250b710663c419b39d91e23`**
+(198 files, 24 635 insertions) records governance, 18 dossiers, control registries, tooling, simulator and
+all four P1 pcaps. Firmware blobs and stock mirrors remain excluded by design. No remote publication.
+
+**Off-machine backup of the stock firmware remains outstanding and is `owner:` work.**
+
 ## What this does not grant
 
 No device operation, no write, no protection change, no hardware modification.
