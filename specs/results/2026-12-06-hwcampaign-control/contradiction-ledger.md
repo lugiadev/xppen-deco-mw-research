@@ -1512,6 +1512,80 @@ measured 359** — an impossible account. The corrected slot definition reproduc
 
 **Anything in this ledger that quoted a `dt` threshold count is superseded by the slot-ordinal accounting.**
 
+## CL-94 — OTD's filter inventory, with latency per stage · **resolved**
+
+P23 read the source. Only one filter is unconditional, and it costs nothing:
+
+| Stage | Added latency | On by default |
+|---|---:|---|
+| core passthrough | 0 | **yes** |
+| `PressureRewriteFilter` | 0 | **always** |
+| `AsyncPositionedPipelineElement` (base of every async filter) | 0.5 ms (≈ 0.5·T hold) | only with a plugin |
+| **`Temporal Resampler`** — Kalman velocity + constant-accel, Prediction Ratio 0.5, 1000 Hz | **2.36 ms** at 212 Hz (`(1−r)·P`) | no |
+| `HoverBridgeResampler` (owner's fork, live here) — same + bounded hover glide, ≤60 ms, tip-up only | 2.36 ms | no |
+| `MeL` / `MeLInterp` | <1 ms + tick | no |
+| `Reconstructor` | **0**, noise gain 2× | no |
+| `Hawku Smoothing` (2 ms default) | ≈2.5 ms | no |
+| `Hawku Noise Reduction` (median of 10) | **47 ms** | no |
+| `Devocub Antichatter` | ≥ `Latency` | no |
+| `Bezier` / `Spring` | ≥ +P | no |
+
+**Upstream default is zero filters.** The owner's profile carries the resampler plus a hover bridge.
+
+## CL-95 — Firmware resampling costs ~9× the host equivalent, and it is paid by everyone
+
+| Placement | Cost |
+|---|---|
+| **Host tick** (`AsyncPositionedPipelineElement`) | **0.5 ms** — 9.5 % of the 5.25 ms floor |
+| **Firmware bracketing** | **+4.72 ms before the wire**, paid by every consumer at once |
+
+The host also knows *when the value is consumed*. The MCU does not know the poll phase, the URB re-arm, the tick
+or the frame — its predict-ahead carries a **≥5.25 ms unmodelled horizon**. And R4 already refuted the
+direction-change gate, so a firmware resampler gets exactly two settings, neither of which can be declined
+without a flash.
+
+**Verdict confirmed: host-side, off by default, per profile. Nowhere on this machine.**
+
+## CL-96 — On the osu! lazer path, every filter is invisible *and most reports are discarded*
+
+`OpenTabletDriverHandler` builds `AbsoluteTabletMode` with an **empty `Elements` list**, so passthrough is
+`true` and the entire filter table is bypassed. Each report lands in `PendingInputs`, drained **once per frame**
+— so at a 240 Hz game frame rate, **~3 of every 4 reports from a 1000 Hz stream are superseded before anyone
+sees them.**
+
+**This is the most practically important line in P23.** If the game thread consumes at 240 Hz, no amount of
+1000 Hz resampling reaches the aim. It also means the resampling the owner currently runs is on the
+*daemon/pointer* path, not the lazer path.
+
+## CL-97 — NEW LEVER: a device-side frame counter in two bytes that are already free · **verified empty, not yet proposed**
+
+P23's closing suggestion, and it checks out. **Report bytes 10 and 11 are `0x00` in all 9,677 captured reports
+across all four windows** — verified directly, one distinct value each.
+
+And critically: **the firmware builds the 12-byte report from the 10-byte panel frame.** Those two bytes are not
+reserved by the panel; they are the firmware's own output. So the firmware could populate them **without any
+panel cooperation at all.**
+
+**What it would buy:**
+- exact sample identity and ordering for the host, ending inference from timing alone;
+- a way to tell **frames that never parsed** from **frames that parsed but were then lost** — which is precisely
+  CL-91's unresolved fork, and it would resolve it **from the host, in real use, permanently** rather than with a
+  one-off probe;
+- removal of the 1 ms URB quantisation ambiguity and the **15 ppm** offset the host predictors currently absorb.
+
+**Cost:** a few cycles per report, **zero added latency**, no scheduling change, no new buffer. Any host that
+ignores the bytes sees identical behaviour.
+
+**Why this is a better lever than a resampler:** a resampler buys 2.3 mm of cursor smoothness at 4.72 ms of
+latency paid by everyone. A counter buys **measurement** at zero latency, and measurement is what this campaign
+has been short of for twenty turns.
+
+**Design note:** to distinguish the CL-91 fork the counter must increment at the point where the distinction
+lives — on each **successfully parsed frame** — with a second counter for **ring resyncs/flushes**. One counter
+alone cannot separate "the panel stopped" from "we lost a character".
+
+**Gate:** `device-write`. Not authorized, and it needs the CL-17 recovery analysis first.
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

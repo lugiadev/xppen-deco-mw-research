@@ -220,6 +220,14 @@ is where the ceiling lives.
 | 170 | MCU buffer overflow | **excluded** - 82 % of the wire idle | V | P20 | — |
 | 171 | Slot accounting | accumulate `round(dt/b)`, invariant to fitted period | V | P20 | my dt>6ms threshold was an impossible account |
 
+| 172 | OTD unconditional filters | `PressureRewriteFilter` only, 0 ms | V | P23 source read | upstream default is zero filters |
+| 173 | Host resampler latency | `(1-r)xP` = **2.36 ms** at 212 Hz, r=0.5 | V | P23 | the resampler the owner runs |
+| 174 | Firmware resampling latency | **+4.72 ms before the wire**, paid by all consumers | V | P23 | ~9.5x the host tick's 0.5 ms |
+| 175 | lazer path filters | **bypassed** - empty `Elements`, passthrough true | V | P23 | resampling is on the daemon path only |
+| 176 | lazer report consumption | `PendingInputs` drained once per frame; ~3 of 4 at 1000 Hz are superseded at 240 fps | V | P23 | no resampling reaches the aim |
+| 177 | **Report bytes 10-11** | **0x00 in all 9,677 reports, all windows** | V | verified directly here | **two free bytes the firmware builds** |
+| 178 | CL-91 fork resolvability | a frame counter + resync counter would separate the two mechanisms from the host | I | CL-97 | gate: device-write |
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

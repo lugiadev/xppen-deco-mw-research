@@ -410,7 +410,7 @@ easy to misrepresent.
 | R6 | Missing-slot compensation for window C's stall pattern | **refuted** — cannot help stalls: 8.54 mm median / 28.48 mm p95 of travel is simply absent |
 | R7 | Target cadences 250 / 500 / 1000 Hz | **done** — 250 / 500 / 1000 evaluated |
 | R8 | Feasibility | **done** — FEASIBLE; 38-87 cy/report; constraint is placement not capacity |
-| R9 | Comparison against OpenTabletDriver-side resampling | **done** — OTD runs `HoverBridgeResampler` at 1000 Hz; captures taken below it |
+| R9 | Comparison vs OTD | **done** — host-side wins decisively (0.5 ms vs 4.72 ms); lazer bypasses filters entirely |
 
 ### Metrics every evaluation must report
 

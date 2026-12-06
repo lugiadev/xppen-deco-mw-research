@@ -120,6 +120,10 @@ success criterion changes.
 | **H-BE** | a lost character + parser resync costs exactly one report and explains 60 % of holes | **live** | matches the 1-slot signature | needs a UART trace |
 | **H-BF** | the panel stops sending during a hole | **live** | the alternative to H-BE | needs a UART trace |
 
+| **H-BG** | firmware resampling is worth building | **refuted, final** | 4.72 ms latency paid by everyone vs 0.5 ms host; same information | CL-95 |
+| **H-BH** | a device-side frame counter in report bytes 10-11 is the highest-value firmware change available | **live, leading** | bytes verified empty; firmware builds them; resolves CL-91's fork from the host | CL-97 |
+| **H-BI** | resampled 1000 Hz output improves aim in osu! lazer | **refuted** | lazer bypasses filters and drains once per frame at 240 Hz | CL-96 |
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,
