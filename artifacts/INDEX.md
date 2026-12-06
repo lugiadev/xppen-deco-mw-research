@@ -8,6 +8,7 @@ Identity is the sha256. A blob lives under `artifacts/blobs/` and is never commi
 | ID | Title | Lifecycle | Bytes | Blob | Device | FW |
 | --- | --- | --- | --- | --- | --- | --- |
 | [XA-0f845c07784c](manifests/XA-0f845c07784c-p1-a.md) | XP-Pen Deco MW IT850B P1 XB-01 raw capture (A) | verified | 248753 | `artifacts/captures/p1-20261206T020502Z-usbpcap-winA.pcap` | XHW-01 | unknown |
+| [XA-15ce27320532](manifests/XA-15ce27320532-rc-install-journal.md) | rc-install-journal — transaction journal from XHW-01 | verified | 263 | `artifacts/captures/rc-install-journal.log` | XHW-01 | — |
 | [XA-283746d694ee](manifests/XA-283746d694ee-p1-c.md) | XP-Pen Deco MW IT850B P1 XB-01 raw capture (C) | verified | 214551 | `artifacts/captures/p1-20261206T020502Z-usbpcap-winC.pcap` | XHW-01 | unknown |
 | [XA-366727b52228](manifests/XA-366727b52228-deco-mw-app-facts.md) | IT850B application — byte-level static facts (vector map, RTX5 tick, HID descriptor, peripheral literals) | verified | 6963 | `artifacts/captures/deco-mw-app-facts.json` | XHW-01 | UG904_BPH0813B-A(AT32F415)1K (20250725(230227)) |
 | [XA-376a67bc9faf](manifests/XA-376a67bc9faf-deco-mw-usb-hid-descriptors.md) | XP-Pen Deco MW (0x28BD:0x0936) read-only USB and HID descriptor capture | verified | 20126 | absent | XHW-01 | unknown |
@@ -17,8 +18,10 @@ Identity is the sha256. A blob lives under `artifacts/blobs/` and is never commi
 | [XA-59eb1604b8db](manifests/XA-59eb1604b8db-rea-agents-package.md) | REA agents 6.4.0 package archive | unverified | 1825761 | `artifacts/blobs/rea/rea-agents-6.4.0-59eb1604b8db.tgz` | XHW-01 | unknown |
 | [XA-5a427546edab](manifests/XA-5a427546edab-deco-mw-dfu-roundtrip.md) | XP-Pen Deco MW (0x28BD:0x0936) — one authorized DFU round-trip, no transition observed | verified | 3399 | `artifacts/captures/deco-mw-dfu-roundtrip-2026-12-06T04-00-03-256Z.json` | XHW-01 | UG904_BPH0813B-A(AT32F415)1K (20250725(230227)) |
 | [XA-6b675b80e361](manifests/XA-6b675b80e361-deco-mw-dump-transcript.md) | Deco MW XD-06 dump transcript — transition, bootloader info, dump stdout/stderr, exit-dfu | verified | 137982 | `artifacts/captures/deco-mw-dump-2026-12-06T04-38-26-906Z.json` | XHW-01 | — |
+| [XA-725803f0a0cb](manifests/XA-725803f0a0cb-rc-deploy-final.md) | rc-deploy-final — transaction journal from XHW-01 | verified | 571 | `artifacts/captures/rc-deploy-final.log` | XHW-01 | — |
 | [XA-8a6be91d89a2](manifests/XA-8a6be91d89a2-rc-deploy-journal.md) | rc-deploy-journal — append-only transaction journal from XHW-01 | verified | 378 | `artifacts/captures/rc-deploy-journal.log` | XHW-01 | — |
 | [XA-94372bac2ccb](manifests/XA-94372bac2ccb-restore-stock-journal.md) | restore-stock-journal — append-only transaction journal from XHW-01 | verified | 263 | `artifacts/captures/restore-stock-journal.log` | XHW-01 | — |
+| [XA-a815f320f130](manifests/XA-a815f320f130-rc-deploy-final2.md) | rc-deploy-final2 — transaction journal from XHW-01 | verified | 571 | `artifacts/captures/rc-deploy-final2.log` | XHW-01 | — |
 | [XA-b9089ba167c4](manifests/XA-b9089ba167c4-deco-mw-identity.md) | XP-Pen Deco MW (0x28BD:0x0936) passive HID identity + vendor-tool info capture | verified | 3859 | `artifacts/captures/deco-mw-identity-2026-12-06T03-41-46-124Z.json` | XHW-01 | UG904_BPH0813B-A(AT32F415)1K (20250725(230227)) |
 | [XA-d7dc6a04dd01](manifests/XA-d7dc6a04dd01-p1-d.md) | XP-Pen Deco MW IT850B P1 XB-01 raw capture (D) | verified | 238224 | `artifacts/captures/p1-20261206T020502Z-usbpcap-winD.pcap` | XHW-01 | unknown |
 | [XA-db6ccaeaae05](manifests/XA-db6ccaeaae05-xppen-tools-windows.md) | NiceAesth xppen-tools Windows development build archive | unverified | 178091 | `artifacts/blobs/niceAesth/xppen-tools-windows-db6ccaeaae05.zip` | XHW-01 | unknown |
@@ -26,4 +29,4 @@ Identity is the sha256. A blob lives under `artifacts/blobs/` and is never commi
 | [XA-f6e8eb565043](manifests/XA-f6e8eb565043-deco-mw-main-flash-second.md) | Deco MW main-flash image, independent second read — agrees with XA-e9f12ebab458 on 100% of boot and application bytes | verified | 131072 | `artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin` | XHW-01 | — |
 | [XA-fc4ddc5f0f8d](manifests/XA-fc4ddc5f0f8d-rc-deploy-journal-2.md) | rc-deploy-journal-2 — append-only transaction journal from XHW-01 | verified | 378 | `artifacts/captures/rc-deploy-journal-2.log` | XHW-01 | — |
 
-<!-- digest: 55f655e4d7cd -->
+<!-- digest: 567a66f3075c -->

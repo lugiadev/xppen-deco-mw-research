@@ -1,0 +1,185 @@
+---
+id: XPD-RES-2026-12-09-incident-report
+kind: research
+title: "XP-Pen Deco MW incident report — RC fault, enumeration lost, BOOT0 recovery required"
+scope: [firmware, recovery, incident]
+lifecycle: active
+reviewed: 2026-12-09
+date: 2026-12-09
+baseline: XA-f6e8eb565043
+evidence:
+  - "device: Windows Kernel-PnP Device Management events 1010/1011, 22:02-22:27 local"
+  - "static: contradiction-ledger CL-120"
+  - "static: scripts/verify/capstone_verify.py against rc-e8443d821d31.bin"
+---
+
+# XP-Pen Deco MW (IT850B) — Incident Report
+
+**Device:** XP-Pen Deco MW, model IT850B
+**USB identity (normal):** VID `0x28BD` / PID `0x0936`, manufacturer string "Hanvon Ugee"
+**MCU:** Artery AT32F415 (Cortex-M4F), 128 KiB flash, 18 KiB system-memory ROM bootloader
+**Firmware as shipped:** `UG904_BPH0813B-A(AT32F415)1K (20250725(230227))`
+**Date of incident:** 2026-12-09
+**Current state:** connected to USB, **fails enumeration**, does not appear as a HID device
+
+---
+
+## Summary
+
+A third-party firmware patch was written to the device. The patch contains a fault that
+dereferences a configuration word as a memory pointer inside the USB interrupt handler. The device
+enumerated briefly, then stopped servicing USB and is now wedged. The stock firmware image is
+preserved and verified, but **no software path remains to write it back**, because the device no
+longer completes USB enumeration and therefore cannot accept a DFU transition request.
+
+The device is recoverable **only through the AT32F415 system-memory (ROM) bootloader**, entered by
+asserting the `BOOT0` pin during reset. That requires access to the PCB.
+
+---
+
+## Evidence
+
+### Windows PnP event timeline (`Microsoft-Windows-Kernel-PnP/Device Management`)
+
+| Time | Event | Meaning |
+|---|---|---|
+| 22:02–22:22 | `1010`, `USB\VID_28BD&PID_0936` / `PID_FFF1` | normal operation; device enumerates and is removed cleanly as it enters/leaves DFU |
+| **22:22:49** | `1010`, `VID_28BD&PID_0936` | **last successful enumeration.** The device was running the patched firmware |
+| **22:23:13** | `1011`, `USB\VID_0000&PID_0002` | **enumeration failure** after replug |
+| **22:27:21** | `1011`, `USB\VID_0000&PID_0002` | enumeration failure on second replug |
+| **22:27:54** | `1011`, `USB\VID_0000&PID_0002` | enumeration failure on third replug |
+
+`VID_0000&PID_0002` is what Windows reports for a USB device that is electrically present but does
+not answer `GET_DESCRIPTOR(DEVICE)`. The device is powered and the cable and port are functional —
+the microcontroller is not completing enumeration.
+
+### Current device tree
+
+`Get-PnpDevice` shows every `VID_28BD` node as `Present = False`, `Problem = CM_PROB_PHANTOM`.
+Nothing matching `28BD` is on the bus.
+
+### LEDs
+
+Both LEDs flash continuously. This is the firmware's fault indicator, not a USB state.
+
+---
+
+## Root cause
+
+The patch replaced a 4-byte branch at `0x080050EA` with a jump to a replacement handler at
+`0x0800F600`. That handler begins:
+
+```
+0800f62c  40f22860    movw r0, #0x628
+0800f630  c2f20000    movt r0, #0x2000      ; r0 = 0x20000628  (USB state object)
+0800f634  0068        ldr r0, [r0]          ; r0 = *(0x20000628)   <-- FAULT
+0800f63a  c068        ldr r0, [r0, #0xc]
+0800f63c  4069        ldr r0, [r0, #0x14]
+```
+
+The original firmware at `0x08006414` expects the object pointer to be **already in r0** and reads
+`[r0 + 0x0C]` to obtain the USB OTG register base (`0x50000000`). The patch inserted an extra load
+at `0x0800F634`, so `r0` becomes the *contents* of the first word of that object — a configuration
+field, not a pointer — and is then dereferenced as an address.
+
+At reset that word is zero, so the guard at `0x0800F636` (`cmp r0,#0 ; beq`) takes the safe path and
+the device boots and enumerates. The firmware's own USB initialisation then writes a nonzero value
+into that word. **On the next USB interrupt the handler dereferences it**, the bus faults, and
+control lands in `HardFault_handler`, which is an unconditional branch to itself (`B .` at
+`0x08000A2C`). There is no watchdog and no fault recovery.
+
+The device has been in that loop since 22:22:49.
+
+---
+
+## Why software recovery is not possible
+
+The supported DFU transition is triggered by `HidD_GetIndexedString(handle, 0xC8, …)` against the
+`MI_00` HID collection. That is a USB control transfer issued by the host and serviced by the
+firmware's USB interrupt path — the same interrupt path that now faults.
+
+More fundamentally, **USB enumeration itself requires the interrupt handler to service `SETUP`
+packets.** A device that cannot complete enumeration cannot receive any control transfer, including
+the one that would request DFU mode. The three `VID_0000&PID_0002` events show enumeration failing
+before any vendor request could be delivered.
+
+There is therefore no window in which the transition could complete, and no software path to the
+bootloader.
+
+---
+
+## Recovery options
+
+### Option A — AT32F415 system-memory bootloader via `BOOT0` (recommended)
+
+The AT32F415 has a factory ROM bootloader in 18 KiB of system memory that supports USART and USB DFU.
+It runs from a fixed ROM address before any user flash is executed, so a corrupted application cannot
+prevent it from starting. Entered by holding `BOOT0` high while `NRST` is released.
+
+**Requires:** opening the case and accessing the `BOOT0`/`NRST` pins (or the programming header, if
+one is exposed). This is a standard procedure for a competent electronics technician and does not
+require replacing any component.
+
+**Firmware to restore:** the verified stock image, available from the device owner. Its identity is:
+
+```
+SHA-256  f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850
+Size     131072 bytes (128 KiB)
+Base     0x08000000
+```
+
+The image is a complete flash image: bootloader at `0x08000000`, application at `0x08003800`,
+settings store at `0x0801C000`. It should be written to `0x08000000` in full.
+
+### Option B — vendor RMA
+
+XP-Pen support can restore the firmware or replace the unit. Mention that the device enumerates as
+`VID_0000&PID_0002` (enumeration failure) with both LEDs flashing, and that the AT32F415 ROM
+bootloader via `BOOT0` is the documented recovery route.
+
+### Option C — SWD
+
+The AT32F415 exposes SWD (`SWDIO`/`SWCLK`). If a header or test points are accessible, an ST-Link or
+equivalent can write the image directly at `0x08000000`, with or without `BOOT0`. This does not
+require the ROM bootloader and works even with a wedged MCU.
+
+---
+
+## What not to do
+
+- Do not repeatedly replug the device. It will not recover; it will only produce more failed
+  enumeration events.
+- Do not attempt to flash it through the normal USB interface. It cannot accept a transfer.
+- Do not power it from a source that might brown out during a future write.
+
+---
+
+## Asset preservation
+
+The stock firmware image is intact and verified in two locations:
+
+1. The owner's Google Drive archive (`artifacts.rar`)
+2. The working machine, verified by hash on every session:
+   `artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin`
+
+Independent verification of the archive returns zero findings. Both copies hash to
+`f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850`.
+
+---
+
+## Honest note for the technician
+
+The fault was introduced by a patch written by this project, not by a hardware defect, not by the
+vendor, and not by the owner. The device was fully functional immediately before the write and every
+byte of the write was verified against the intended image before the finalize command was issued.
+The image was written correctly; **the image itself was wrong**, and the verification could not
+detect that because it compared the device against the same faulty design.
+
+The device has no hardware damage. Restoring a correct image — the stock image, or any working
+firmware — will return it to full function.
+
+## What this does not grant
+
+Nothing. This report authorises no device operation. No further write of any kind is authorised
+against this device by software; recovery requires physical access under the guidance of a qualified
+technician or the vendor.
