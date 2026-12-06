@@ -59,6 +59,10 @@ export interface LiveHandle {
 	/** Bytes Windows expects for one output report, report ID included when the device uses IDs. */
 	readonly outputReportByteLength: number;
 	write(report: Uint8Array): Promise<void>;
+	/** Blocking write. Use from synchronous callers; no Promise is awaited. */
+	writeSync(report: Uint8Array): void;
+	/** Blocking read with a deadline. Null means nothing arrived, not an error. */
+	readSync(timeoutMs: number): Uint8Array | null;
 	/** One input report, or null when nothing arrived before the deadline. */
 	read(timeoutMs: number): Promise<Uint8Array | null>;
 	close(): Promise<void>;
@@ -71,11 +75,15 @@ export interface LiveHandle {
  * transport decides which calls to make, and `LiveBootloaderTransport` makes none until its
  * grant is present.
  */
-export function openLive(path: string, outputReportByteLength: number): LiveHandle {
+export function openLive(
+	path: string,
+	outputReportByteLength: number,
+	access: "read" | "readwrite" = "readwrite",
+): LiveHandle {
 	const encoded = Buffer.from(`${path}\0`, "utf16le");
 	const handle = k32.symbols.CreateFileW(
 		ptr(encoded),
-		GENERIC_READ | GENERIC_WRITE,
+		access === "read" ? GENERIC_READ : GENERIC_READ | GENERIC_WRITE,
 		FILE_SHARE_READ_WRITE,
 		0n,
 		OPEN_EXISTING,
@@ -116,6 +124,30 @@ export function openLive(path: string, outputReportByteLength: number): LiveHand
 	return {
 		path,
 		outputReportByteLength,
+		writeSync(report: Uint8Array): void {
+			// Synchronous by construction: WaitForSingleObject does the blocking, so no Promise is
+			// involved and none can be awaited from a spinning caller.
+			if (closed) throw new Win32Error("WriteFile", 6);
+			if (access === "read") throw new Win32Error("WriteFile", 5);
+			writeRaw(Buffer.from(report), report.length);
+		},
+		readSync(timeoutMs: number): Uint8Array | null {
+			if (closed) throw new Win32Error("ReadFile", 6);
+			k32.symbols.ResetEvent(event);
+			overlapped.writeBigUInt64LE(event, OVERLAPPED_EVENT_OFFSET);
+			const ok = k32.symbols.ReadFile(handle, ptr(inBuffer), MAX_REPORT, ptr(transferred), ptr(overlapped));
+			const err = k32.symbols.GetLastError();
+			if (!ok && err !== 997) throw new Win32Error("ReadFile", err);
+			const wait = k32.symbols.WaitForSingleObject(event, Math.max(0, timeoutMs));
+			if (wait === WAIT_TIMEOUT) {
+				k32.symbols.CancelIoEx(handle, ptr(overlapped));
+				return null;
+			}
+			if (wait !== WAIT_OBJECT_0) throw new Win32Error("ReadFile(wait)", wait);
+			check(k32.symbols.GetOverlappedResult(handle, ptr(overlapped), ptr(transferred), false), "GetOverlappedResult");
+			const n = transferred.readUInt32LE(0);
+			return n === 0 ? null : Uint8Array.from(inBuffer.subarray(0, n));
+		},
 		async write(report: Uint8Array): Promise<void> {
 			if (closed) throw new Win32Error("WriteFile", 6); // ERROR_INVALID_HANDLE
 			// A read-only handle must not become a write path by accident.

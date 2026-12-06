@@ -191,21 +191,9 @@ export class LiveBootloaderTransport implements Transport {
 	}
 
 	#writeBlocking(wire: Uint8Array): void {
-		let done = false;
-		let failure: unknown = null;
-		void this.#open.write(wire).then(
-			() => {
-				done = true;
-			},
-			(error: unknown) => {
-				failure = error;
-				done = true;
-			},
-		);
-		const deadline = Date.now() + 2000;
-		while (!done && Date.now() < deadline) Bun.sleepSync(1);
-		if (!done) throw new Error("HID write did not complete within 2 s");
-		if (failure) throw failure instanceof Error ? failure : new Error(String(failure));
+		// Synchronous by construction: the handle blocks in WaitForSingleObject, so no Promise
+		// is awaited from a spinning context. Awaiting one there would deadlock the event loop.
+		this.#open.writeSync(wire);
 		this.#bytesSent += wire.length;
 	}
 
@@ -217,23 +205,7 @@ export class LiveBootloaderTransport implements Transport {
 	}
 
 	#readBlocking(timeoutMs: number): Uint8Array | null {
-		let out: Uint8Array | null = null;
-		let done = false;
-		void this.#open.read(timeoutMs).then(
-			(r) => {
-				out = r;
-				done = true;
-			},
-			() => {
-				done = true;
-			},
-		);
-		const deadline = Date.now() + timeoutMs + 250;
-		while (!done && Date.now() < deadline) {
-			// The FFI read resolves on the event; spin with a short yield until it lands.
-			Bun.sleepSync(1);
-		}
-		return out;
+		return this.#open.readSync(timeoutMs);
 	}
 
 	identity(): LinkIdentity {
