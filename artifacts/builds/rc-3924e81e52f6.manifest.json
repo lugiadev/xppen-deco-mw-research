@@ -4513,7 +4513,7 @@
     "unaccounted": []
   },
   "build": {
-    "timestamp": "2026-12-06T11:04:59.728Z",
+    "timestamp": "2026-12-06T11:09:50.762Z",
     "tool": "scripts/build/build.ts",
     "runtime": {
       "bun": "1.4.0",
