@@ -41,6 +41,22 @@ judged exactly as hard as external ones.
 | W16 | Pi / DeepSeek | Independent capture | **excellent** | reproduced every rate and duplicate fraction from its own parser with no prior numbers | none; found what the re-audit missed (CL-24, the rate is not constant) |
 | W17 | Antigravity / Gemini 4 Hydrogen low | FCC / certification | **excellent on sourcing, failed on persistence** | retrieved TELEC internal-photo PDFs and corrected two FCC IDs | **did not persist the extracted images to disk**; they are gone and the route is now 403 from this host |
 
+| P5 | Pi / DeepSeek | Pressure resolution | **strong, two errors** | 13-bit panel width confirmed by direct read; the not-scaled result is well evidenced (P&3 odd 25.2 %); HW0868 survival argument is genuinely good | (1) claimed a bit-13 flag where the code is `LSL#5` repack — refuted on read. (2) assumed a 10-byte frame and explained 210.81 Hz as republishing, which duplicates cannot support |
+| P7 | Pi / DeepSeek | EMR sensing physics | **outstanding** | retrieved and quoted the patents; closed the arithmetic to 0.9 % against a declared rate using unfitted constants; corrected the pressure-vs-tilt premise | none found |
+| P8 | Pi / DeepSeek | Alternative transports | **excellent** | ranked every architecture against the same hinge instead of arguing each in isolation; named the A2 clean negative and the A4 trap unprompted | none found |
+
+| P4 | Pi / DeepSeek | Latency decomposition | **excellent** | decisive on CL-24 (224/224 stalls followed by changed payload); found the queues never exceed 2 records | none found |
+
+| P6 | Pi / DeepSeek | HW08xx family | **excellent** | corrected W12's non-existent parts; documented 7 B family frame; fixed my 15-bit field error | none found |
+
+| P10 | Pi / DeepSeek | Community firmware | **excellent** | found the actual lever (`bInterval` flash byte) and showed it is already spent here; zero UART hits across five trees | none found |
+
+| P11 | Pi / DeepSeek | Independent challenge | **outstanding** | broke the 98.9 % figure, the 9-byte assumption, the 220-vs-213 convergence story and the dual-chip inference; found bridge lossiness | none found |
+
+| P9 | Pi / DeepSeek | Protocol completion | **outstanding** | three independent proofs for 10 B, each individually strong; found the `M` mode pass-through nobody else saw; corrected IDA's own annotation; declined to explain away its own contradiction | none found — it reported the contradiction rather than resolving it wrongly |
+
+| P3 | Pi / DeepSeek | Motion degradation | **outstanding** | reframed the whole phenomenon (no rate change, 14.1 % slot loss); refuted all five hypotheses with numbers; flagged its own anomalous measurement instead of smoothing it | none found |
+
 ---
 
 ## 2. Recurring analytical mistakes

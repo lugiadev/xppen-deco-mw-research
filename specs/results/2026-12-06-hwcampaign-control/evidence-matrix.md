@@ -125,6 +125,60 @@ is where the ceiling lives.
 | 86 | Vendor distinction report vs sample rate | **not distinguished** on either language site | V | W13 | violates our own R10 if relied on |
 | 87 | Community project caveat | `Sayrix/xppen-firmware`: its rates are scan cadence, not USB delivery | V | W13 | a real resource for future work |
 
+| 88 | Faster transport raises frame rate | **no** — A2 moves 990-10870/s of wire but zero extra frames | E | P8 | the controller is not transport-limited |
+| 89 | Delta codec on this link | buys corruption risk, no rate | V | P8 + C16: no CRC, no seq, no ACK | — |
+| 90 | Shorter upstream frames (5 B at 19200) | 384/s possible **if** 220 is a transmit limit | E | P8, arithmetic | conditional on CL-46 |
+| 91 | Baud-negotiation probe | one cycle prices A1, A3, A4 | U | P8 proposal, untested | needs device-write |
+| 92 | Whether 220 dots/s is scan or transmit | **unknown** | U | CL-46 | now the campaign's single hinge |
+
+| 93 | Sensing vs output cadence | **not inherently coupled** | V | P7: Wacom patents, 203/164/137/104 pps from frame content alone | patents are Wacom's design, not this vendor's |
+| 94 | Per-coil slot budget | **154.4 us** | V | EP0967566A2 quoted: >=50 us sat, ~100 us decay, 4.4 us clear | — |
+| 95 | Per-sample scan (7 coils x 2 axes) | 1.081 ms | V | arithmetic | — |
+| 96 | 1999 frame budget -> rate | 5.0 ms -> 203 pps; model 204.9 (0.9 % error) | V | patent declared rate vs unfitted model | strong validation |
+| 97 | Pressure share of frame | **76 %** | V | P7 | tilt is free; pressure is the expensive field |
+| 98 | Crossover baud for 925 Hz scan / 90-bit frame | **83,250 baud** | E | P7 arithmetic | 19200 sits 4.3x below |
+| 99 | Which side binds | **wire looks binding**; panel capacity >> 213 | I | CL-46 reconciliation | inference from another vendor's patents |
+
+| 100 | Panel pressure width | **13-bit semantic (0..8191)**, 15-bit transport slot | V | direct read 0x08009AD2-0x08009AE6; 0x1FFF in descriptor data | — |
+| 101 | Host pressure scaling | **none** — 1183 distinct values, steps of 1, P&3 odd 25.2 % | V | 9677 captured reports (P5) | — |
+| 102 | Contact flag in pressure bit 13 | **refuted** — that site is `ORR R1,R1,R2,LSL#5`, a two-byte repack | V | direct read 0x080069C0-0x080069DA | P5's argument withdrawn; conclusion survives on 0x1FFF |
+| 103 | HW0868 vs the 2048/8192 gap | **survives** — 2048 is the analogue path; digital pen digitises pen-side | I | P5 | — |
+| 104 | HW0808 | **excluded** three ways: 1024 levels, analogue-only, 133-200 dots/s under a measured 210.81 Hz | V | P5 | — |
+| 105 | Frame size, fourth attempt | **9 bytes**; the 10-byte claim is refuted by 2466 distinct > 2304 capacity | V | CL-29 + CL-52 | standing premise check now required |
+
+| 106 | Wire utilisation | **96.3 %** (distinct/wire), not 98.9 % | V | P11 correction; CL-53 | 98.9 % used emission rate |
+| 107 | Frame size | **<=9 established, =9 assumed.** 7 B -> 274.3/s, 8 B -> 240/s | U | CL-54 | the campaign's central unknown |
+| 108 | 220 dots/s on 19200 | **needs <=8 B frames**; 9 B is over by 3.1 % | V | P11 arithmetic | kills the convergence story |
+| 109 | Bridge lossiness | parser drains ring each parse; rings 100x13 B, <=2 used | V | P11 + P4 | **USB cannot measure panel rate** |
+| 110 | Stalls >8 ms | 224/224 followed by changed payload | V | P4 | CL-24 is source-side |
+| 111 | Host queue depth | 1 URB, at most 2 pending | V | P4, P11 | host is not the bottleneck |
+| 112 | Latency floor | 4.71 ms theoretical, 5.25 ms realistic | I | P4 | wire is 90 % of it |
+| 113 | Community lever | `bInterval` in flash + smoothing; **already spent here** | V | P10 | — |
+| 114 | Community UART work | **zero** in all five trees | V | P10 | nobody has touched a digitiser link |
+| 115 | HW0888 / HW0888M | **do not exist** in any reachable source | V | P6 | W12's claim withdrawn |
+| 116 | Family size | exactly two public parts: HW0808, HW0868 | V | P6, vendor listing + 2023 Wayback | — |
+| 117 | X/Y field width | **16 bits (7+7+2)**, not 15 | V | P6 | my count was one short |
+| 118 | Coordinate space | 203.2 x 127.0 mm at 110 counts/mm exactly | V | P6 arithmetic | — |
+| 119 | Dual-chip -> slow | **withdrawn**; stock single-chip is also 200-266 | V | P11 | CFW, not die count, correlates |
+
+| 120 | Frame size | **10 bytes**, three independent proofs | V | P9: gate `CMP R4,#0xA`; `buf[9]` carries X&3/Y&3 all four residues; no resync mechanism | **conflicts with rows 107/126** |
+| 121 | Why the 9-byte reading persisted | the `0xA0` path memcpy's 10 off a 9-byte gate - a firmware off-by-one | V | P9 | explains 5 workers making the same error |
+| 122 | Jump-table stride | **2**; 32 live headers, 26 flush, 17 kinds | V | P9 | IDA's own annotation was wrong at 0x08009A56 |
+| 123 | `sub_8008C3C` | writes the 6-char serial suffix of the version string | V | P9 | not a checksum, not just widening |
+| 124 | Field widths | X 15 b (0..22352), Y 14 b (0..13970), pressure 13 b (+8192 bias) | V | P9, 9677 samples | transport vs semantic width distinction |
+| 125 | X/Y transform | `floor(raw x 20/11)`, 9677/9677 pairs fit, zero exceptions | V | P9 | pins transform and maxima without descriptors |
+| 126 | The four-way contradiction | 10 B + 19200 + frame-locked + 205.5/s cannot all hold | U | CL-61 | **campaign centre** |
+| 127 | Host->panel raw channel | exists: mode byte `M` at 0x200004F6, 32 raw bytes to USART2 while `M != 0` | V | P9 `sub_800A29C` | never exercised in any capture |
+| 128 | Init blob parameterisation | re-sent with `M` replacing constant `0x55` at index 5 | V | P9 | the panel is told the mode at open |
+
+| 129 | Report period across windows | **identical: 4.716 / 4.717 / 4.716 ms** | V | P3 | no rate change exists |
+| 130 | Window C `182 Hz` | `212.06 x 0.8588` = **14.1 % whole slots never arrived**, 181 stall events | V | P3 | empty histogram bins prove whole slots, not drift |
+| 131 | Stall location | **upstream of EP 0x83** | V | P3 six checks; P4 independently | host and bus cleared |
+| 132 | H1-H5 | **all five refuted** | V | P3 | H1 partial on stall rate only, fails across windows |
+| 133 | Coordinate vs stall duration | in C advances 1 period regardless; B/D track elapsed | V | P3 | coordinates cannot date a report |
+| 134 | Report period in bit-times | **90.55** at 19200 | V | P3, 0.5 % | 9 B predicts 90; 10 B predicts 100 |
+| 135 | 10-byte at 19200 | would need a **4.716 ms** period but delivers **5.208 ms** | V | arithmetic | the measurement side of CL-61 |
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

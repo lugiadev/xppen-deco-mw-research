@@ -652,6 +652,473 @@ Vendor claim for Deco MW: **200 RPS** (some regional pages say 220). Measured: *
 So the device performs at or slightly above its advertised maximum. That is consistent with a part running
 at design limit and inconsistent with a part being throttled by a correctable firmware choice.
 
+## CL-45 — Every transport architecture is capped by the same unknown · **resolved as a dependency, not an answer**
+
+W8's transport study ranked all six architectures against **the same bottleneck**, and the ranking exposes
+that the campaign has been treating one number as a fact when it is a hinge.
+
+| # | Architecture | Best case | Gate | What caps it |
+|---|---|---|---|---|
+| A1 | raise USART2 baud | 213.3 → 220/s, **+3.1 %** | `device-write` | the 220 dots/s figure |
+| A3 | shorter frames (5 B) | **384/s**, +80 % | `device-write` + controller mode | the 220 dots/s figure |
+| A2 | I2C / SPI / USB | transport 990–10 870/s, **frame rate unchanged** | `hardware-mod` | the 220 dots/s figure |
+| A4 | delta codec | 384/s, identical to A3 | `device-write` both ends | the 220 dots/s figure |
+| A5 | direct USB, bypass MCU | **0/s**; ≤2 ms latency, unmeasured | `hardware-mod` | — |
+| A6 | swap controller | 340–500/s plausible | `hardware-mod` | — |
+
+**A2 is the clean negative:** a faster transport moves no frames per second, because the controller is not
+transport-limited. Repacking *after* UART ingress cannot raise a ceiling set upstream — only a smaller
+upstream frame can.
+
+**A4 is the clean trap:** a stateful delta codec on a link with **no CRC, no sequence counter and no ACK**
+(C16) buys a corruption mode, not a rate. There is nothing to recover a desynchronised stream against.
+
+## CL-46 — "220 dots/s" is now the campaign's single hinge · **open, and it outranks CL-24**
+
+CL-23 asked whether 220 dots/s is a **scan** rate or a **transmission** rate. P8's analysis makes that the
+most consequential unresolved question in the project, because the two answers lead to disjoint futures:
+
+| If 220 is a **scan** limit | If 220 is a **transmission** limit |
+|---|---|
+| nothing past 220 is possible on this hardware | 19200 is throttling the controller |
+| A1, A3, A4 all gain ~0 | A3 (shorter frames) → **384/s**, A1 → more |
+| only A6 (different hardware) helps | a firmware-negotiated mode could nearly double the rate |
+| phase-3 objective is unreachable | phase-3 objective is live |
+
+**Every architecture recommendation in P8 is conditional on this**, and P8 says so explicitly: all six are
+models, not measurements.
+
+## CL-47 — The falsification probe · **proposed, gated**
+
+P8's best contribution is a cheap experiment that prices three architectures at once:
+
+> **Reconfigure USART2 to 115200 first, then send the 31-byte `HW08` init blob.** If the panel locks to the
+> new rate and responds, the baud is negotiable and A1/A3/A4 open. If it stays silent, the rate is the
+> panel's and only hardware-tier options remain.
+
+Rationale: many UART peripherals auto-detect baud from the first frame, and the init blob is a structured
+30-byte preamble — the natural thing to synchronise on. This is a hypothesis, not a documented capability.
+
+**Cost:** one constant change plus one device cycle. **Reward:** documented 3.1 %; informational, the entire
+open proposition. **Recovery:** `XA-f6e8eb565043` in hand, and the bootloader's erase window does not touch
+`0x0801C000`... except CL-17 records that it *does*. That risk stands and must be re-read before any patch.
+
+Gate: `device-write`. Not authorized.
+
+## CL-48 — Sensing and output cadence are NOT inherently coupled · **resolved, and it moves the hinge**
+
+P7 retrieved Wacom's patents in full and quoted them, which let the arithmetic close on real numbers rather
+than inference. The answer to "is EMR sensing cadence inherently coupled to output cadence" is **no**.
+
+**The vendor's own numbers, same silicon, same panel, same pen:**
+
+| Frame content | Rate |
+|---|---|
+| no tool ID in frame | **203 pps** |
+| 8 bits of ID | 164 pps |
+| 10 bits | 137 pps |
+| 16 bits | 104 pps |
+
+**A factor of 1.95 bought purely by what is scheduled into the frame.** Wacom's fix was to decimate the slow
+channel to protect the fast one. Huion's `L310` proves the same decoupling from the other side: **233 Hz
+native sensor, 467 Hz emitted** — the sensor runs twice the output rate.
+
+### The physics, with numbers
+
+| Quantity | Value | Source |
+|---|---|---|
+| Per-coil slot (transmit → ringdown → integrate → discharge) | **154.4 µs** | EP0967566A2: ≥50 µs saturation, ~100 µs attenuation, 4.4 µs integrator clear |
+| Implied pen Q | ≈ 30–150 | from the 100 µs decay |
+| Per-sample scan (7 coils × 2 axes in parallel) | **1.081 ms** | 7 × 154.4 µs |
+| Telemetry per frame (1999 design) | 3.8 ms | 2 ms charge burst + 1.8 ms at 150 µs/bit |
+| Total | 5.0 ms → **203 pps** | patent declares 203; model gives 204.9 — **0.9 % error from constants never fitted to the rate** |
+
+Thirty-five years moved the per-coil budget from `448 µs` (1989, seven analog repeats) to `~130 µs` modern.
+Essentially all of that came from **deleting the seven-fold average**, not from a faster front end.
+
+### A premise correction that matters for A3
+
+**Pressure costs frame time. Tilt does not.** Tilt is side-lobe asymmetry and costs *window width* — the
+patent picks 7 coils because that is the pitch where both side lobes fall inside the scan. Window width costs
+time, but tilt adds no phase to the slot and no bytes to the frame.
+
+**Pressure is 76 % of the frame.** So if any field were worth decimating to buy position rate, it is
+pressure — and that collides with the owner's constraint that pressure is preserved. Recorded as a tension,
+not a recommendation.
+
+## CL-46 — The hinge, moved: the wire now looks like the binding constraint
+
+P7 supplies the number the campaign lacked. **The crossover where a ~925 Hz scan and a 90-bit frame balance
+is 83,250 baud.** At 19,200 the link sits **4.3× below** that crossover.
+
+| Evidence | Direction |
+|---|---|
+| Panel scan capacity implied by the slot budget: far above 213 Hz | wire binds |
+| Frame content changes rate 1.95× in the vendor's own data | wire/scheduling binds, not physics |
+| Huion L310: 233 Hz sensor → 467 Hz output | decoupling is a design choice |
+| No ring flushes in the captures → sustained output ≤ 213.33 | panel paces itself to the link |
+
+**These reconcile only one way:** the panel's *capacity* is far above 213 Hz, and its *sustained output* is
+pinned to the link. That is a system designed around 19200 — which is consistent with 19200 being the family
+interface rate (CL-34) and with the panel pacing itself to it.
+
+**So H-AE is now supported by physics reasoning rather than speculation**, with the honest caveat that the
+patents describe Wacom's implementation, not this vendor's. It is the strongest inference available and it is
+still an inference.
+
+## CL-49 — The experiment now has a discriminating design
+
+P7 sharpened the probe beyond "does the rate rise":
+
+> Raise the baud. **If the rate rises** → the wire was binding. **If the rate holds but ring occupancy falls**
+> → the ceiling lives inside the digitiser chip and nothing in this protocol reaches past it.
+
+The second outcome is as informative as the first, and it is the one nobody had thought to check. Both are
+readable from the same capture if the firmware exposes ring occupancy — which `sub_8006FE8`/`sub_8006FD4`
+already do.
+
+Gate: `device-write`. Not authorized.
+
+## CL-50 — Pressure is 13-bit semantic, 15-bit transport, and NOT scaled · **confirmed by direct read**
+
+P5's core finding survives verification.
+
+**The unpack, at `0x08009AD2`–`0x08009AE6`, read directly:**
+
+```
+08009ada  LDRB R1,[R5,#6]
+08009adc  LDRB R0,[R5,#5]
+08009ade  AND.W R1,R1,#0x7F
+08009ae2  ORR.W R0,R1,R0,LSL#7
+08009ae6  STRB.W R0,[R7,#(byte_20000512 - 0x200004F0)]
+```
+
+`pressure = (frame[5] << 7) | (frame[6] & 0x7F)` — a 15-bit transport slot, no clamp, no mask, no multiply.
+
+`0x1FFF` appears in the initialised descriptor data at **`0x200003B2`** (P5 said `0x200003AF`; the value is
+there, the offset is off by three — immaterial, but recorded).
+
+**And the scaling hypothesis is refuted with data, not argument:** 9677 captured reports, max 7303, all
+thirteen bits exercised, 1183 distinct values, smallest consecutive difference **1**, and `P & 3` odd in
+**25.2 %** of samples. An `n×4` upscale forces `P & 3 == 0` throughout. It is not there.
+
+**So the panel supplies 13-bit pressure and the host is told 8192 without scaling.** That is a real finding and
+it removes the 4× discrepancy as an objection to HW0868 — the 2048 figure describes the **analogue** path,
+while a digital pen digitises pressure pen-side and merely relays it.
+
+## CL-51 — P5's bit-13 contact flag · **refuted on direct read**
+
+P5 argued the semantic width was 13 bits because a contact flag is ORed into **bit 13** at `0x080069D2`,
+proving bits 13–14 spare. The instruction there is:
+
+```
+080069c0  LDRB R1,[R4,#7]
+080069c2  LDRB R2,[R4,#0xA]
+080069d2  ORR.W R1,R1,R2,LSL#5
+080069da  STRB R1,[R4,#7]
+```
+
+**A shift of 5, not 13**, combining two bytes into a 13-bit-wide repack. Not a flag landing in bit 13.
+
+**The conclusion survives on other evidence** — the `0x1FFF` logical maximum and the live wire descriptor — but
+this specific argument is withdrawn. Recorded because the difference between "a flag occupies bit 13" and "two
+bytes repack across bits 5–12" is the difference between an inference and a misread.
+
+## CL-52 — The 10-byte frame, fourth time · **resolved; promoted to a standing premise check**
+
+P5 states frames are a fixed **10 bytes**, giving `10 × 10 = 5.208 ms` → **192 frames/s**, then notes the
+measured 210.81 Hz is *above* that and explains it as "the host stream is republishing, not
+one-report-per-frame."
+
+**That explanation cannot hold.** Republishing a frame produces a **duplicate**. Window B has **2466 unique
+of 2531 reports — 97.4 % distinct**, and lag-2/lag-3 repeat rates fall *below* lag-1, excluding buffer
+interleaving. 2466 distinct values require at least 2466 distinct panel frames = **205.5/s**, which exceeds
+the 192/s a 10-byte frame can supply. **10-byte frames are arithmetically excluded. CL-29 governs.**
+
+This is the **fourth** independent worker to assume 10 bytes (after W7, W15, W14). It is now a systematic
+error, not an individual one, and it has a mechanical cause: the parser *decodes* 10 bytes, so 10 looks like
+the frame length everywhere in the source. It is not — the parser gates on ring occupancy and decodes 10 from
+a stream whose frames are 9.
+
+**Standing premise check, effective now:** any worker reasoning about frame size must test its assumption
+against the distinct-report count before building on it. `2466 > 192 × 12 = 2304` is the one-line refutation
+and it belongs in every brief that touches framing.
+
+## CL-53 — The 98.9 % figure was wrong · **corrected to 96.3 %**
+
+I have quoted "98.9 % wire utilisation" since pass 5, computed as `210.91 / 213.33`. That numerator is the
+**emission** rate, which includes republished frames. The wire carries **distinct samples**, so the correct
+numerator is the distinct rate: `205.48 / 213.33 = 96.3 %`. P11 caught it.
+
+**All dossiers quoting 98.9 % are superseded.** The claim "the wire is ~99 % used" becomes "the wire is ~96 %
+used, and the figure is contingent on a frame size that was never established" (CL-54).
+
+## CL-54 — The 9-byte frame was adopted, never established · **reopened**
+
+This is the sharpest catch of the campaign, and it invalidates the foundation of the wire-bound reading.
+
+CL-18 killed the 10-byte frame by arithmetic — window B carried 2466 distinct reports in 12 s, and a 10-byte
+frame supplies at most 2304. That established **≤ 9 bytes**. It did not establish **= 9**. I then used 9 to
+produce 213.33 frames/s and treated the result as measured.
+
+| Frame size | Capacity at 19200 8N1 | Utilisation at 205.48 distinct/s |
+|---|---:|---:|
+| 7 bytes | **274.3 /s** | 74.9 % |
+| 8 bytes | **240.0 /s** | 85.6 % |
+| 9 bytes | 213.3 /s | **96.3 %** |
+| 10 bytes | 192.0 /s | **excluded** |
+
+**And P6 independently supplies the deciding fact: the Hanvon family's *documented* frame is 7 bytes** — the
+`HWTP-070-H1-S1` module spec gives 19200 8N1, bit-7 sync, 7+7+2 packing, 7 bytes total. Our frame is a
+superset of that (P6), not a different architecture.
+
+So the wire is plausibly at **75–86 %**, not 96 %. **At 8 bytes the wire stops being the constraint entirely,
+and the panel becomes the limit.**
+
+## CL-55 — The 220-vs-213 contradiction · **a real arity problem, previously read as convergence**
+
+P11's arithmetic, which I should have done myself:
+
+```
+220 dots/s × 90 bit-times (9-byte frame) = 19,800 bit/s
+available at 19200 8N1                   = 19,200 bit/s
+                                          ------------
+                              over by          3.1 %
+```
+
+**220 dots/s cannot fit on 19200 with a 9-byte frame.** I had been reading "213.33 and 220 are 3 % apart with
+the measurement between them" as three numbers agreeing. They cannot both be satisfied — that is
+**over-constraint, not corroboration**. Two mutually exclusive numbers do not confirm each other.
+
+At 8 bytes: `220 × 80 = 17,600 < 19,200` ✓. At 7 bytes: `220 × 70 = 15,400` ✓.
+
+**So either the frame is 7–8 bytes, or the 220 figure does not apply to this part.** Either way the
+"convergence" story is dead and one of its premises must give.
+
+## CL-56 — The parser drains the ring after every parse · **new, and it blinds the measurement**
+
+P11: `sub_800990C` drains the ring after each parse. Combined with P4's finding of 100 × 13-byte rings at
+`0x200027DC` / `0x200022C6` that never exceed two records in use:
+
+> **The MCU→host bridge is lossy by construction. A faster panel would be invisible at the HID endpoint.**
+
+This is the most consequential mechanism found in phase 3. It means **no USB-side measurement can establish
+the panel's scan rate** — only a line capture on PA2/PA3 can. Every "we measured 211 Hz" conclusion is a
+statement about what survived a lossy bridge, not about what the panel produced.
+
+## CL-57 — Stalls are the source going quiet · **CL-24 substantially resolved, and it is not a host artefact**
+
+P4 measured every gap over 8 ms across windows A/C/D — **224 of them — and all are followed by changed
+payload.** Also: 45 % of gaps fall *below* the wire floor, and three deliveries landed inside one 4.6875 ms
+period, so the host queue is at most two deep and is never the cause of a stall.
+
+**Window C's 182 Hz is therefore the panel producing fewer frames, not the host losing them.** Candidate
+mechanism: tracking loss during fast motion. That is a **sensing** behaviour, not a transport or firmware one,
+and it is not avoidable by any patch.
+
+**CL-24 is closed as "source-side, mechanism not yet identified".**
+
+## CL-58 — The community lever is already spent · **decisive negative**
+
+P10 found the actual lever every community firmware project pulls: **the USB `bInterval` byte in flash**
+(siblings shipped 3–4 ms; the "500 Hz" Deco 01 V3 image is `03`→`01` at `0x0800C06C`, plus smoothing off) and
+scan-loop arithmetic on **single-chip** parts.
+
+**`XHW-01` already declares `bInterval = 1` on all three endpoints.** That lever is spent before we arrive.
+
+And: **zero hits for `baud|uart|usart|19200` across all five community trees** — no project has ever touched a
+digitiser UART, because the models they target have none. **No dual-chip XP-Pen has ever been made faster
+publicly.**
+
+## CL-59 — Two corrections from P6 that change the family picture
+
+- **`HW0888` / `HW0888M` do not exist.** W12 asserted them; P6 could find them in no source (Bing, Sogou,
+  Baidu, Mojeek, Wayback, vendor pages). **That assertion is withdrawn as unverified.**
+- **The public `HW08xx` family is exactly two parts** — HW0808 and HW0868 — in the vendor's own Control IC
+  listing, today and in the 2023 Wayback capture.
+- **X/Y assemble to 16 bits (7+7+2), not 15.** My count was one short.
+- **`0x5750 × 0x3692` is exactly 203.2 × 127.0 mm at 110 counts/mm** — the coordinate space and the field
+  width agree on ~11.7 in.
+
+## CL-60 — The sibling inference breaks · **dual-chip ≠ slow**
+
+P11: stock single-chip devices ship in the **same 200–266 band** as dual-chip ones (Mini 7 ~220–240, Fun XS
+~240, Deco 01 V3 220–266). They exceed 250 Hz **only under community firmware**. What correlates with >250 Hz
+is *"someone reverse-engineered it"*, not die count.
+
+And a hard ceiling does not produce a 182–211 Hz spread with a climbing stall rate. **The architecture-tier
+explanation is withdrawn.**
+
+## CL-61 — THE HARD CONTRADICTION · **open, unresolved, and it is now the campaign's centre**
+
+Four claims cannot all be true. At most three can. This is stated as an unresolved contradiction rather
+than resolved in either direction, because P9 explicitly declined to explain it away and I will not either.
+
+| # | Claim | Evidence |
+|---|---|---|
+| 1 | **Frames are 10 bytes** | three independent proofs, P9 |
+| 2 | **USART2 runs at exactly 19200** | BRR = 117 + 3/16 against PCLK1/16 → 19200.0; the literal `0x4B00` is in the config block |
+| 3 | **Reports are frame-locked** (one report per panel frame) | `sub_80069A8` has exactly one caller, inside the parser |
+| 4 | **≥205.5 distinct frames/s in window B** | 2466 distinct reports in 12 s, two independent parsers |
+
+Arithmetic: `205.5 frames/s × 10 bytes × 10 bit-times = 20,550 bit/s` required. Available: **19,200**.
+**Over by 7 %.** At the emission rate of 210.8/s it is over by 10 %.
+
+### P9's three proofs for 10 bytes, which I am recording in full because they are strong
+
+1. **The dispatch gate is `CMP R4,#0xA`** at `0x080099D8`, and the arm reads `buf[0..9]`. The `0xA0` class
+   copies 10. The only 9 in the image is the G1 gate at `0x0800992A` (`count >= 9`) — and the `0xA0` path
+   then memcpy's **10 off a 9-byte buffer**, which is an off-by-one bug in the firmware and almost certainly
+   the origin of this project's persistent 9-byte reading.
+2. **`buf[9]` carries live payload.** It supplies X bits 0–1, Y bits 0–1 and the contact latch. If it were
+   the next frame's header, and headers have low nibble 0 or 1 (`0xA0`/`0xC0`/`0xE0`), then `X&3` and `Y&3`
+   could only ever be {0,1}. Measured across 9677 reports in every window and both axes: **all four residues
+   present** (window D `X&3` = 325/595/1031/476). **This alone refutes contiguous 9-byte framing.**
+3. **No length field, no terminator, no checksum, no cursor.** The parser runs per byte from the ISR, wants
+   the whole frame at offset 0, then calls `sub_8007108(1)` which zeroes `count` and memsets the 256-byte
+   ring. Resync is whole-buffer discard, never a scan. There is nothing to scan forward for.
+
+### The three possible resolutions, none yet excluded
+
+| Resolve | Means | What would settle it |
+|---|---|---|
+| **The baud is not 19200** | BRR arithmetic is right but the clock is not 36 MHz, or a different BRR is loaded | read `USART2+8` and the live RCC registers **on the device** |
+| **The frame is < 10 bytes** | P9's proof 2 has a hole — e.g. frames are not contiguous on the wire, so `buf[9]` can be payload even in a 9-byte frame | a line capture on PA2/PA3 |
+| **Reports are not frame-locked** | something emits reports without a fresh frame | find the second emission path |
+
+**P9's own note, kept verbatim in effect: the 205.5/s datum refutes *something*, and P9 chose to let it refute
+the baud rather than the frame.** That is a defensible choice and it is not the only one. The instrument that
+settles all three at once is a logic analyser on USART2 — passive, no device write, `hardware-mod` gated.
+
+## CL-62 — A raw USART2 pass-through exists, gated on a host-settable mode byte · **NEW, and it is the biggest find of phase 3**
+
+I previously recorded that the firmware has no mechanism to talk to the panel beyond the init blob. **That was
+wrong.**
+
+Compiling `sub_800A29C` end to end, P9 found:
+
+- A **host-settable mode byte `M`** at `0x200004F6` — one writer, one call site.
+- The panel must **echo `M` in `buf[8]`** of a 13-byte frame or the handshake never completes.
+- The init blob at `0x0800A728` is **re-sent with `M` in place of the constant `0x55` at index 5** — so the
+  blob is parameterised by mode.
+- **While `M != 0`, any USB vendor request that is not `B2 02` copies 32 raw host bytes and `sub_8008B0C`
+  writes them straight to USART2.**
+- `M` is cleared on success, so the window is a negotiation — narrow, real, and compiled in.
+
+**This is a host→panel raw byte channel that the firmware already implements and that no capture has ever
+exercised** (P11: all four captures contain no `SET_REPORT`, no OUT URB beyond `SET_CONFIGURATION`).
+
+**Consequences:**
+
+1. The claim "the firmware offers no route to the panel" is **withdrawn.** There is a route, gated on `M`.
+2. `M` selects something the panel must acknowledge — a negotiation, not a simple flag.
+3. If `M` selects an operating mode, then **the panel has modes**, and H-L ("the panel may have modes the
+   firmware does not use") goes from speculative to **structurally supported**.
+4. The blob at index 5 changing from a constant to `M` means the panel is told the mode at open. Different
+   modes likely change what the panel does.
+
+**What is still unknown:** what `M` values exist, what they select, whether any is faster, and whether the
+panel will accept a mode it is not expecting. None of that is knowable offline — but this is the first
+concrete, firmware-implemented lever anyone has found, and it is not the baud constant.
+
+## CL-63 — Protocol corrections from P9
+
+- **`sub_8008C3C` is not a checksum and not merely a widening.** It writes 6 bytes as 6 halfwords into the six
+  `x` placeholders of `_20250725(xxxxxx)` at `0x2000015C` — **it is the firmware version's serial suffix.**
+- **Field widths actually used:** X **15 bits** (0..22352), Y **14 bits** (0..13970), pressure **13 bits**
+  (0..8191) carried with a constant **+8192 bias** because `buf[5]` bit 6 is set in all 9677 samples.
+  P6 said X/Y were 16 bits (7+7+2); P9 says 15/14 from the measured ceilings. **P9 has the measurements,
+  P6 has the field arithmetic.** Recorded as a live discrepancy — X max 22352 needs 15 bits, so P9 is
+  consistent with itself; P6's 16 is the transport width, P9's 15 is the semantic width.
+- **All 9677 X/Y pairs fit `floor(raw × 20/11)` under those ceilings, zero exceptions** — which pins both the
+  transform and the maxima independently of any descriptor.
+- **Jump-table stride confirmed 2**, with IDA itself corrected: `0x08009A56` is not a table target, it is the
+  fall-through of the default arm for `byte0 == 0x80`. Net **32 live headers** in `C0..F9` plus `0x80`,
+  26 flush entries, 17 distinct kinds.
+
+## CL-64 — CL-24 is NOT a slower clock: it is a 14.1 % slot loss · **resolved**
+
+P3 overturned how this question was framed, and the reframing matters more than any single cause.
+
+**A, B and C share the same report period to three decimals:**
+
+| Window | Period | Rate |
+|---|---:|---:|
+| A | 4.716 ms | 212.06 Hz |
+| B | 4.717 ms | 212.00 Hz |
+| C | 4.716 ms | 212.06 Hz |
+
+**C is not slower.** Its 182.09 Hz is `212.06 × 0.8588` — **359 whole report slots (14.1 %) that never
+arrived**, distributed across 181 stall events spanning 2–25 nominal periods. The interval histogram has
+**empty bins** (6→8 ms, 12→13 ms), so these are whole missing slots, not drift or jitter.
+
+This supersedes my own framing of the phenomenon since pass 6. I had described "a rate that falls to 182 Hz
+and drifts". There is no rate change. **There is a fixed cadence with dropped slots.**
+
+## CL-65 — The stalls are neither host nor transport · **resolved**
+
+P3 ran six checks and all six clear the host and the bus:
+
+- bus busy 3.3 % at 182 Hz
+- **82 % of 1 ms frames empty**
+- two IN URBs pending through every stall
+- `submits = completes`, zero alternation breaks
+- identical device descriptor across all four files
+
+**The loss is upstream of EP 0x83.** Confirmed independently of P4's finding.
+
+## CL-66 — All five candidate mechanisms refuted · **resolved, negative**
+
+| Hypothesis | Verdict |
+|---|---|
+| H1 motion-dependent throttling | **refuted for cadence** — identical period at 0, 90 and 605 mm/s |
+| H2 out-of-range/idle frames displacing data | **refuted** — one `0xC0`, zero idle, in 9677 reports |
+| H3 tracking loss and re-acquisition | **refuted** — turn cosine 0.99–1.00 at every stall boundary, no jump |
+| H4 host-side artefact | **refuted** — six checks |
+| H5 pressure/tilt telemetry interleaving | **refuted** — tip ⟺ pressure makes a flag-only report structurally impossible |
+
+H1 survives only as a **partial** predictor of stall *rate* within C (`r = 0.63`), and it fails across
+windows: window D moves 6× slower and stalls at the same 15/s. **Speed alone does not predict stalls.**
+
+## CL-67 — One measurement resists the frame-drop model, and P3 said so · **recorded as a real anomaly**
+
+Inside C, **the delivered coordinate advances one nominal period across a stall regardless of how long the
+stall lasted.** In B and D the coordinate advances with elapsed time (8.2 periods over 8.1).
+
+**Consequence P3 drew, and I accept:** the coordinate cannot be used to date a report, and any latency claim
+built on coordinate continuity is unsupported.
+
+**Consequence P3 did not draw, which I add as inference:** if the MCU were dropping buffered frames, the next
+delivered coordinate would jump forward by the number of dropped frames — catch-up. In C it advances by one.
+Combined with P4's measurement that the rings never hold more than two records, that reads as the panel
+producing nothing during those intervals rather than the MCU discarding what it had.
+
+**That is an argument for source-side, and it is an inference, not a measurement.** P3's own position —
+"never emitted versus emitted-and-overrun is NOT MEASURED" — is the correct one to hold.
+
+## CL-68 — The frame contradiction is now measurable, and the measurement favours 9 bytes
+
+P3 supplies the number that sharpens CL-61:
+
+> the report period is **91.0 bit-times** of a 9-byte 8N1 frame at 19,200 baud, to within **0.5 %**
+
+`4.716 ms × 19,200 = 90.55 bit-times`. A 10-byte frame is 100 bit-times = **5.208 ms**.
+
+| Reading | Predicted period at 19200 | Measured |
+|---|---:|---:|
+| 9-byte frame | 4.6875 ms | **4.716 ms** |
+| 10-byte frame | 5.208 ms | off by **10.4 %** |
+
+**For a 10-byte frame to arrive every 4.716 ms the line would have to run at ~21,200 baud**, not 19,200.
+
+So CL-61 now has an explicit measurement on the 9-byte side that P9's static analysis must explain. P9's proof
+2 (`buf[9]` carries X&3/Y&3 with all four residues) remains the strongest argument on the 10-byte side and has
+not been refuted. **Both stand. They cannot both be right. Neither is withdrawn.**
+
+**The reconciliation candidate with the most support:** frames are 10 bytes *and* the line is not at 19,200 —
+which would mean the BRR derived from the config value is not the value actually loaded. That is testable by
+reading `USART2+8` on the device and nowhere else.
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

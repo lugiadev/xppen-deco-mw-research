@@ -76,6 +76,30 @@ success criterion changes.
 | **H-T** | the architecture is at its practical ceiling (~220 Hz, delivering ~211) | **supported** | three confluent bounds; vendor claim 200; measured 211 | derived, W13 |
 | **H-AD** | the rate limit is a hardware tier, not a firmware tunable | **supported** | fast siblings are single-chip with no UART hop; no sibling documents a faster link | W13 |
 
+| **H-AE** | 220 dots/s is a **transmission** limit, so the panel scans faster than it can send | **live, decisive** | would make A1/A3/A4 viable; would make the phase-3 objective reachable | CL-46 |
+| **H-AF** | the panel auto-detects baud from the 31-byte HW08 init frame | **live, untested** | falsifiable by one gated probe | CL-47 |
+
+| **H-AE** | 220 dots/s is a **transmit** limit; the panel scans far faster | **supported by inference (was live)** | P7: crossover 83,250 baud, 19200 is 4.3x below; frame content moves rate 1.95x in vendor data | patents are Wacom's, not this vendor's |
+| **H-AG** | the panel paces its sustained output to the 19200 link | **live, reconciles all evidence** | no ring flushes + scan capacity >> 213 | would be confirmed by occupancy falling on a baud rise |
+| **H-V** | scan rate decoupled from transmission; controller samples faster than it sends | **supported** | P7: Huion L310 233 Hz sensor -> 467 Hz out; Wacom frame-content scaling | the earlier 'refuted for this part' was wrong |
+
+| **H-AH** | the 2048-vs-8192 gap disproves HW0868 | **refuted** | the 2048 figure is the analogue path; digital pens relay pen-side digitised pressure | P5, CL-50 |
+| **H-AI** | pressure resolution constrains report rate | **refuted** | 11 vs 13 bits changes no frame length; only on single-chip family does pressure eat budget | P5, P7 |
+
+| **H-AE** | 220 dots/s is a transmit limit; panel scans faster | **withdrawn** | requires <=8 B frames to fit on 19200; unresolved | CL-55 |
+| **H-AJ** | the frame is 7-8 bytes, so the wire has 15-25 % headroom and the **panel** is the limit | **live, leading** | P6 documented 7 B family frame; P11 arity; P4 stalls are source-side | needs P9 to settle the byte count |
+| **H-AK** | the panel's scan rate is unmeasurable from USB because the bridge drops records | **supported** | P11 CL-56 + P4 ring depth | only a PA2/PA3 capture can settle it |
+| **H-AD** | the limit is a hardware tier (dual-chip vs single-chip) | **withdrawn** | stock single-chip ships the same band | P11 CL-60 |
+
+| **H-AL** | the panel has operating modes, selectable via the `M` negotiation | **structurally supported** | P9: host-settable `M`, panel must echo it, blob carries it, raw pass-through opens | mode values unknown |
+| **H-AM** | one of the four CL-61 claims is wrong and a line capture settles which | **live** | the only instrument that closes it | hardware-mod gated |
+| **H-AN** | the baud is effectively ~21,000, not 19,200 | **live** | would resolve CL-61 without touching the frame size | contradicts BRR arithmetic |
+
+| **H-AO** | window C is a slower clock | **refuted** | identical period to 3 decimals across A/B/C | P3 |
+| **H-AP** | window C is 14.1 % whole-slot loss at a fixed cadence | **supported** | 359 missing slots, 181 stall events, empty bins | P3 |
+| **H-AQ** | the panel produces nothing during C's stalls (source-side) | **best-supported inference** | coordinate advances 1 period, no catch-up; rings hold <=2 | P3 + P4, inference |
+| **H-AR** | the line runs at ~21,200 baud, not 19,200 | **live, reconciles CL-61** | required if frames are truly 10 B | needs USART2+8 read on device |
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

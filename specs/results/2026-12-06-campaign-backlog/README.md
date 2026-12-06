@@ -338,15 +338,21 @@ controller performance, absolute physical limits. **HW0868 remains a candidate, 
 
 | ID | Direction | Status |
 |---|---|---|
-| P3 | **CL-24** — why 183 Hz during fast sweeps; is it an avoidable limitation | active |
-| P4 | End-to-end latency decomposition, mean/p95/p99, data age at delivery | active |
-| P5 | 2048 vs 8192 pressure discrepancy → may identify the controller | active |
-| P6 | Complete HW08xx family catalogue, revisions and successors | active |
-| P7 | Is EMR sensing cadence inherently coupled to output cadence? | active |
-| P8 | Alternative transport architectures (feasibility, no hypotheticals as fact) | active |
-| P9 | Complete USART2 protocol; resettle the 9-vs-10-byte frame dispute | active |
-| P10 | Community firmware + driver archaeology (`Sayrix/xppen-firmware`, uclogic, OTD) | active |
-| P11 | Independent challenge to the entire architecture consensus | active |
+| P3 | CL-24 motion degradation | **done** — NOT a rate change; 14.1 % whole-slot loss at an identical 4.716 ms cadence; upstream of EP 0x83; H1–H5 all refuted |
+| P4 | Latency decomposition | **done** — 4.71 ms theoretical / 5.25 ms realistic; wire is 90 %; <0.25 ms available from firmware |
+| P5 | Pressure discrepancy | **done** — 13-bit at the panel, 8192 on the wire, **no scaling**; gap does not disprove HW0868 |
+| P6 | HW08xx family | **done** — family is TWO parts; HW0888 does not exist; documented frame is 7 B |
+| P7 | EMR sensing vs output coupling | **done** — NOT coupled; frame content sets rate (1.95x in vendor data); crossover 83,250 baud |
+| P8 | Alternative transport architectures | **done** — all six capped by the 220 dots/s hinge; A2 is a clean negative, A4 a trap |
+| P9 | Protocol completion | **done** — 10 B (3 proofs), stride 2, serial-suffix not checksum, **and the `M` mode pass-through** |
+| P10 | Community firmware | **done** — the lever is the `bInterval` flash byte, already spent here; no UART work exists |
+| P11 | Independent challenge | **done** — broke 4 conclusions; found bridge lossiness (CL-56) |
+| P19 | **Reconcile CL-61: 10-byte static proof vs 90.55-bit measured period** | — | active, campaign centre |
+| P20 | What gates the 2–25-period stalls in window C? | — | active |
+| P18 | **`M` mode negotiation: enumerate values, semantics, and whether any mode is faster** | — | **active, highest lever** |
+| P17 | **CL-61: resolve the four-way contradiction** | — | **active, campaign centre** |
+| P16 | STANDING PREMISE: frame size must be tested against distinct-report count before any reasoning builds on it | active |
+| P15 | CL-46: scan limit or transmit limit | **moved** — evidence now favours transmit/wire; needs the occupancy test |
 | P12 | Alternative legitimate sources for the lost TELEC internal photographs | queued |
 | P13 | Validate/expand the discrete-event simulator against competing hypotheses | queued |
 | P14 | Motion-dependent acquisition behaviour in the digitiser itself (motion → scan strategy) | queued |
