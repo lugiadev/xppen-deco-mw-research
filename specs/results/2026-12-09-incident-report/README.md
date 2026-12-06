@@ -399,3 +399,33 @@ Remaining routes, all requiring board access or the vendor:
 The stock image is preserved, hash-verified, and in the owner's hands. Whoever opens the device needs
 exactly one thing from this project: `ic902-main-f6e8eb565043.bin`, 131072 bytes, written at
 `0x08000000`.
+
+## RESOLVED — stock restored from a DFU window
+
+The owner caught `28BD:FFF1` at 23:45:38 and the device held long enough to complete a restore.
+
+```
+cmd 1 info          OK
+erase               sent once (silent, by design)
+blank verified      true  — every 1 KiB span of 0x08003800..0x0800AB07
+program             39 frames over 0x08003808..0x0800AB07
+body verified       every 4 KiB span matched the archived stock image
+arm                 reset vector at +4, SP at 0x08003800 last
+head verified       true
+finalize            sent
+-> 28BD:0936 re-enumerated with all five collections
+```
+
+Current bus state: `1:2 in=8 | 1:2 in=8 | d:2 in=10 | ff0a:1 in=12 | 1:6 in=8` — the full stock
+interface set including the 12-byte pen collection. `28BD:FFF1` is gone.
+
+**How the window opened:** the device finally took a genuine power-on reset — the DFU branch at
+`0x08002A32` was reached with the store blank, so it did not depend on an express key being held.
+Once in the resident loader it stayed responsive because every command kept it busy.
+
+**What this confirms:** the resident bootloader was intact throughout, exactly as the last verified
+flash read said. The defect was confined to the application region. No hardware damage occurred at
+any point.
+
+**Lesson for the record:** the recovery worked on the first attempt once the device was actually in
+the loader. Every earlier failure was a reset problem, not a recovery-tooling problem.
