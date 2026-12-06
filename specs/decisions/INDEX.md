@@ -14,5 +14,6 @@ Status comes from each file's front matter. `Verified` records how an acceptance
 | [XD-06](XD-06-firmware-dump-device-read.md) | Scoped dump of XHW-01: enter DFU on MI_00, READ through the IC-902 bootloader, exit | active | 2026-12-06 | — | instrument |
 | [XD-07](XD-07-firmware-map-and-second-read.md) | Second read cycle on XHW-01: map the full flash space, read the application, prove an exit | active | 2026-12-06 | — | instrument |
 | [XD-08](XD-08-performance-rc-deployment.md) | One forward deployment of the Performance RC onto XHW-01, with stock restoration available | active | 2026-12-09 | device-write | instrument |
+| [XD-09](XD-09-rc-deployment-retry.md) | Second and final forward deployment of the Performance RC onto XHW-01, after the erase-reply correction | active | 2026-12-09 | device-write | instrument |
 
-<!-- digest: 58b939149913 -->
+<!-- digest: 9c6a34ba4a27 -->

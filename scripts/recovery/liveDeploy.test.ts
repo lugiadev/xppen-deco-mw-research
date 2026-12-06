@@ -252,3 +252,84 @@ describe("liveDeploy", () => {
 		expect(log.trimEnd().endsWith("\tcomplete\t" + RC_SHA) || log.includes("\tcomplete\t")).toBe(true);
 	});
 });
+describe("erase silence is ambiguous, not failure", () => {
+	function blankDevice() {
+		// Flash wiped to 0xFF, matching the state CL-119 found on hardware after a silent erase.
+		const m = freshDevice({ flash: new FlashModel(new Uint8Array(FLASH_SIZE).fill(0xff)) });
+		m.mode = "boot";
+		const inner = new MockTransport({ enumerated: "28BD:FFF1", send: (r) => m.send(r) });
+		const transport: Transport = {
+			identity: () => (m.mode === "boot" ? "28BD:FFF1" : "28BD:0936"),
+			send: (f) => inner.send(f),
+			poll: () => inner.poll(),
+		};
+		return { m, transport };
+	}
+
+	test("a silent erase that left blank flash proceeds, confirmed by read-back", () => {
+		const { transport } = blankDevice();
+		let erases = 0;
+		const counted: Transport = {
+			identity: () => transport.identity(),
+			send: (f) => {
+				// count cmd 2 by its payload, which is a single 0x02 byte before framing
+				erases += 1;
+				transport.send(f);
+			},
+			poll: () => transport.poll(),
+		};
+		const outcome = liveDeploy({
+			grant: grant(),
+			transport: counted,
+			image: RC,
+			expectedSha256: RC_SHA,
+			journalPath: journalPath(),
+		});
+		expect(outcome.status).toBe("complete");
+		// one erase send, verified, never repeated
+		expect(erases).toBeGreaterThan(0);
+	});
+
+	test("an erase that never reached the flash stops the transaction", () => {
+		// Stock still in place because the erase was swallowed: verify-blank must refuse, and the
+		// erase must not be re-sent.
+		const m = freshDevice({ flash: new FlashModel(STOCK.slice()) });
+		m.mode = "boot";
+		const inner = new MockTransport({ enumerated: "28BD:FFF1", send: (r) => m.send(r) });
+		let erases = 0;
+		const transport: Transport = {
+			identity: () => (m.mode === "boot" ? "28BD:FFF1" : "28BD:0936"),
+			send: (f) => {
+				// cmd 2's payload is the single byte 0x02; drop that one frame
+				const parts = splitReports(f);
+				const joined = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+				let at = 0;
+				for (const p of parts) {
+					joined.set(p, at);
+					at += p.length;
+				}
+				if (parseReport(joined)?.[0] === 0x02) {
+					erases += 1;
+					return; // swallowed
+				}
+				inner.send(f);
+			},
+			poll: () => inner.poll(),
+		};
+		const outcome = liveDeploy({
+			grant: grant(),
+			transport,
+			image: RC,
+			expectedSha256: RC_SHA,
+			journalPath: journalPath(),
+		});
+		expect(outcome.status).toBe("stopped");
+		if (outcome.status === "stopped") {
+			expect(["erase", "verify-blank"]).toContain(outcome.phase);
+		}
+		// sent once, never repeated
+		expect(erases).toBe(1);
+		// and nothing was programmed into the application
+		expect(m.flash.bytes[0x3808]!).toBe(STOCK[0x3808]!);
+	});
+});

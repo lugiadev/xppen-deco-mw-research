@@ -75,6 +75,8 @@ export interface LiveDeployOptions {
 }
 
 const RECORD_CHUNK = 32;
+/** Span used for blank verification. One erase page. */
+const BLANK_SPAN = 0x400;
 const FRAME_BUDGET = 900;
 
 function sha256(bytes: Uint8Array): string {
@@ -137,6 +139,14 @@ export function liveDeploy(options: LiveDeployOptions): Outcome {
 		// ---- precheck: nothing is written until every one of these holds -------------------
 		journal("attempt", "precheck grant, hash, journal, identity");
 		if (!grant.isGranted) throw new Stop("precheck", "no device-write grant");
+		// Only the application and its caves. The image is a whole 128 KiB flash, most of which is
+		// 0xFF above the caves and a settings store below that this must never write: `cmd 3` has
+		// no range check, so an over-long stream would program straight through 0x0801C000.
+		const bodyStart = APP_BASE + 8;
+		const bodyEnd = appContentEnd(image);
+		if (bodyEnd <= bodyStart) throw new Stop("precheck", "application content is empty");
+		if (bodyEnd > STORE_BASE) throw new Stop("precheck", `application content ends at 0x${bodyEnd.toString(16)}, past the store`);
+		assertNotProtected(bodyStart, bodyEnd - bodyStart);
 		if (image.length !== FLASH_SIZE) throw new Stop("precheck", `image is ${image.length} bytes`);
 		const actual = sha256(image);
 		if (actual !== expectedSha256) {
@@ -154,23 +164,44 @@ export function liveDeploy(options: LiveDeployOptions): Outcome {
 		const session = new Session(transport);
 
 		// ---- erase -------------------------------------------------------------------------
+		// CL-119: `cmd 2` does not reply. The erase completes and stays silent, so the absence of
+		// a response is *ambiguous* — it is neither proof of success nor proof of failure. The
+		// erase is therefore sent exactly once and its result is established by reading the flash
+		// back, never by waiting for an acknowledgement and never by sending it again.
 		step("erase", () => {
 			const reply = session.request(eraseRequest());
-			if (!reply) throw new Stop("erase", "no reply to cmd 2: erase outcome unknown");
-			parseEraseReply(reply);
+			journal("erase-reply", reply ? `[${[...reply].join(",")}]` : "none (expected: cmd 2 is silent)");
+			if (reply) parseEraseReply(reply);
 		});
 
-		const bodyStart = APP_BASE + 8;
-		// Only the application and its caves. The image is a whole 128 KiB flash, most of which is
-		// 0xFF above the cave region and a settings store below it that this transaction must never
-		// write: `cmd 3` has no range check, so an over-long stream would program straight through
-		// 0x0801C000 and beyond the reach of `cmd 2`'s erase.
-		const appEnd = appContentEnd(image);
-		const bodyEnd = appEnd;
-		if (bodyEnd <= bodyStart) throw new Stop("precheck", "application content is empty");
-		if (bodyEnd > STORE_BASE) throw new Stop("precheck", `application content ends at 0x${bodyEnd.toString(16)}, past the store`);
-		assertNotProtected(bodyStart, bodyEnd - bodyStart);
-		journal("range", `programming 0x${bodyStart.toString(16)}..0x${(bodyEnd - 1).toString(16)}`);
+		// ---- independent confirmation that the erase happened -------------------------------
+		step("verify-blank", () => {
+			const blank = crc16(new Uint8Array(BLANK_SPAN).fill(0xff));
+			// The program range must be blank, and so must the settings page: a wiped store is
+			// the one unambiguous side effect of an erase that reached 0x0801F400.
+			const ranges = [
+				{ at: APP_BASE, len: bodyEnd - APP_BASE },
+				{ at: STORE_BASE, len: BLANK_SPAN },
+			];
+			for (const r of ranges) {
+				for (let off = 0; off < r.len; off += BLANK_SPAN) {
+					const len = Math.min(BLANK_SPAN, r.len - off);
+					const expected = len === BLANK_SPAN ? blank : crc16(new Uint8Array(len).fill(0xff));
+					const rep = session.request(rangeCrcRequest(r.at + off, len));
+					if (!rep) {
+						throw new Stop("verify-blank", `no reply reading 0x${(r.at + off).toString(16)}: erase result unknown, not repeating it`);
+					}
+					const got = parseRangeCrcReply(rep);
+					if (got !== expected) {
+						throw new Stop(
+							"verify-blank",
+							`0x${(r.at + off).toString(16)} is not blank (0x${got.toString(16)}): the erase did not reach it, and it is not repeated`,
+						);
+					}
+				}
+			}
+			journal("ok", "verify-blank erase confirmed by read-back");
+		});
 
 		// ---- program everything except the first 8 bytes ----------------------------------
 		step("program-body", () => {
