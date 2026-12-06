@@ -1,0 +1,300 @@
+{
+  "schema": 1,
+  "scope": "offline IT850B simulation only",
+  "axes": [
+    "detectable",
+    "preventable",
+    "recoverable",
+    "mustStop"
+  ],
+  "cases": [
+    {
+      "test": "silent-erase-failure",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "bad finalize",
+      "recoverable": "if a single acknowledged rollback erase works",
+      "mustStop": "on mismatch; no forward erase retry"
+    },
+    {
+      "test": "silent-programming-failure",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "bad finalize",
+      "recoverable": "if rollback writes succeed",
+      "mustStop": "on mismatch"
+    },
+    {
+      "test": "skipped-record",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "bad finalize",
+      "recoverable": "with accessible bootloader and eligible rollback",
+      "mustStop": "on mismatch"
+    },
+    {
+      "test": "corrupted-record",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "bad finalize",
+      "recoverable": "with accessible bootloader and eligible rollback",
+      "mustStop": "on mismatch"
+    },
+    {
+      "test": "duplicated-record",
+      "group": "requested",
+      "detectable": "no if byte-identical",
+      "preventable": "duplicate has no effect in tested model",
+      "recoverable": "no damage to repair",
+      "mustStop": "no if bytes verify"
+    },
+    {
+      "test": "truncated-record",
+      "group": "requested",
+      "detectable": "yes when bytes differ",
+      "preventable": "bad finalize",
+      "recoverable": "with accessible bootloader and eligible rollback",
+      "mustStop": "on mismatch"
+    },
+    {
+      "test": "rejected-record",
+      "group": "requested",
+      "detectable": "yes when bytes differ",
+      "preventable": "bad finalize",
+      "recoverable": "with accessible bootloader and eligible rollback",
+      "mustStop": "on mismatch"
+    },
+    {
+      "test": "partial-application-programming",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "bad finalize",
+      "recoverable": "verified stock rollback tested",
+      "mustStop": "on mismatch"
+    },
+    {
+      "test": "invalid-reset-vector",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "SP commit",
+      "recoverable": "with accessible bootloader and eligible rollback",
+      "mustStop": "on mismatch"
+    },
+    {
+      "test": "plausible-sp-with-corrupted-application",
+      "group": "requested",
+      "detectable": "yes while CRC remains accessible",
+      "preventable": "host finalize only",
+      "recoverable": "no in injected ambiguous state",
+      "mustStop": "yes"
+    },
+    {
+      "test": "crc-mismatch",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "next mutation",
+      "recoverable": "if independent evidence later confirms eligibility",
+      "mustStop": "yes"
+    },
+    {
+      "test": "verification-timeout",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "next mutation",
+      "recoverable": "if communication returns and pending effects verify",
+      "mustStop": "after three reads"
+    },
+    {
+      "test": "usb-disconnection",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "next mutation",
+      "recoverable": "resume without erase replay tested",
+      "mustStop": "until identical mock fixture returns"
+    },
+    {
+      "test": "power-interruption",
+      "group": "requested",
+      "detectable": "yes in modeled partial erase",
+      "preventable": "automatic jump with blank SP",
+      "recoverable": "verified stock rollback tested",
+      "mustStop": "until eligibility verified"
+    },
+    {
+      "test": "host-process-termination",
+      "group": "requested",
+      "detectable": "yes via open intent",
+      "preventable": "repeat mutation",
+      "recoverable": "resume verified erase across processes tested",
+      "mustStop": "if effect cannot be independently verified"
+    },
+    {
+      "test": "interrupted-programming-verification",
+      "group": "requested",
+      "detectable": "yes via open intent",
+      "preventable": "repeat mutation",
+      "recoverable": "resume verified body span tested",
+      "mustStop": "if span cannot be verified"
+    },
+    {
+      "test": "interrupted-rollback",
+      "group": "requested",
+      "detectable": "yes via open intent",
+      "preventable": "repeat rollback erase",
+      "recoverable": "resume verified rollback erase tested",
+      "mustStop": "if effect cannot be independently verified"
+    },
+    {
+      "test": "incorrect-firmware-identity",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "all mutations",
+      "recoverable": "supply pinned artifact",
+      "mustStop": "yes"
+    },
+    {
+      "test": "wrong-device-identity",
+      "group": "requested",
+      "detectable": "yes for fixture or boot mismatch",
+      "preventable": "all mutations",
+      "recoverable": "return to bound fixture",
+      "mustStop": "yes"
+    },
+    {
+      "test": "settings-store-loss",
+      "group": "requested",
+      "detectable": "yes in model; both pre-erase CRCs retained",
+      "preventable": "erase without acknowledgement",
+      "recoverable": "no without independent matching snapshot",
+      "mustStop": "yes if acknowledgement or CRCs unavailable"
+    },
+    {
+      "test": "loss-of-application-enumeration",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "false completion",
+      "recoverable": "only via independently established bootloader eligibility",
+      "mustStop": "yes; never replay finalize"
+    },
+    {
+      "test": "loss-of-bootloader-accessibility",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "blind rollback",
+      "recoverable": "no while bootloader inaccessible",
+      "mustStop": "yes"
+    },
+    {
+      "test": "repeated-failures-during-recovery",
+      "group": "requested",
+      "detectable": "yes",
+      "preventable": "repeat mutation",
+      "recoverable": "no if pending recovery cannot verify",
+      "mustStop": "yes"
+    },
+    {
+      "test": "power-plus-corruption-after-sp",
+      "group": "combination-or-regression",
+      "detectable": "yes as loss of accessibility; exact fault requires model instrumentation",
+      "preventable": "no automatic-boot protection after SP is plausible",
+      "recoverable": "no while bootloader inaccessible",
+      "mustStop": "yes"
+    },
+    {
+      "test": "span-crc-collision-plus-silent-corruption",
+      "group": "combination-or-regression",
+      "detectable": "yes in two-byte sweep",
+      "preventable": "SP commit",
+      "recoverable": "with accessible bootloader and eligible rollback",
+      "mustStop": "yes"
+    },
+    {
+      "test": "finalize-intent-is-never-replayed",
+      "group": "combination-or-regression",
+      "detectable": "yes via open intent",
+      "preventable": "repeat finalize",
+      "recoverable": "eligible stock rollback tested",
+      "mustStop": "yes on forward resume"
+    },
+    {
+      "test": "journal-rejects-a-second-writer",
+      "group": "combination-or-regression",
+      "detectable": "yes",
+      "preventable": "concurrent mutation on same journal",
+      "recoverable": "after writer exits if journal valid",
+      "mustStop": "yes"
+    },
+    {
+      "test": "interruption-before-erase-dispatch",
+      "group": "combination-or-regression",
+      "detectable": "yes via open intent and exact stock checks",
+      "preventable": "blind erase replay",
+      "recoverable": "verified finalization of retained stock without a second erase",
+      "mustStop": "forward; finalize only via explicit rollback"
+    },
+    {
+      "test": "completed-journal-is-historical",
+      "group": "combination-or-regression",
+      "detectable": "historical completion distinguished from current proof",
+      "preventable": "false current success",
+      "recoverable": "current app integrity unverified in app mode",
+      "mustStop": "no mutation on completed journal"
+    },
+    {
+      "test": "program-record-reaches-unerasable-tail",
+      "group": "combination-or-regression",
+      "detectable": "yes via pinned tail checks",
+      "preventable": "SP commit and false completion",
+      "recoverable": "no through command 2 when a required bit was cleared in the tail",
+      "mustStop": "yes, including rollback"
+    },
+    {
+      "test": "first-erase-page-fails-and-reset-bypasses-host",
+      "group": "combination-or-regression",
+      "detectable": "loss of access; model additionally confirms old plausible SP and erased later page",
+      "preventable": "host finalization only",
+      "recoverable": "no while bootloader inaccessible",
+      "mustStop": "yes"
+    },
+    {
+      "test": "rollback-erase-intent-without-dispatch-is-resumable",
+      "group": "combination-or-regression",
+      "detectable": "yes via absence of durable dispatch marker",
+      "preventable": "duplicate rollback erase",
+      "recoverable": "one verified stock rollback tested",
+      "mustStop": "only if fresh rollback eligibility or fingerprint does not check"
+    },
+    {
+      "test": "rollback-erase-dispatch-ambiguity-stops",
+      "group": "combination-or-regression",
+      "detectable": "delivery ambiguity and failure to prove blank flash",
+      "preventable": "blind rollback erase replay",
+      "recoverable": "only if expected erase outcome can be verified",
+      "mustStop": "yes on mismatching erase evidence"
+    },
+    {
+      "test": "enumeration-alone-cannot-prove-finalize",
+      "group": "combination-or-regression",
+      "detectable": "yes by independent simulated mode check",
+      "preventable": "false completion on misleading application enumeration",
+      "recoverable": "if same fixture returns to unambiguous bootloader and stock recovery is eligible",
+      "mustStop": "yes; no repeated finalize"
+    },
+    {
+      "test": "retain-stock-finalize-dispatch-ambiguity-stops",
+      "group": "combination-or-regression",
+      "detectable": "yes via durable dispatch without verified outcome",
+      "preventable": "duplicate finalize or erase of intact stock",
+      "recoverable": "no automatic completion under ambiguous dispatch; exact stock remains in the tested fixture",
+      "mustStop": "yes"
+    },
+    {
+      "test": "application-corruption-during-finalize",
+      "group": "combination-or-regression",
+      "detectable": "yes using independent post-finalize model flash inspection",
+      "preventable": "false completion",
+      "recoverable": "only if the bootloader is reachable and rollback eligibility can be verified",
+      "mustStop": "yes; finalize is not replayed"
+    }
+  ]
+}

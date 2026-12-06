@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "checkpoint": "b323fb3",
+  "inputs": [
+    {
+      "role": "stock",
+      "path": "artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin",
+      "manifest": "artifacts/manifests/XA-f6e8eb565043-deco-mw-main-flash-second.md",
+      "bytes": 131072,
+      "sha256": "f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850"
+    },
+    {
+      "role": "forward",
+      "path": "artifacts/builds/rc-e8443d821d31.bin",
+      "manifest": "artifacts/builds/rc-e8443d821d31.manifest.json",
+      "bytes": 131072,
+      "sha256": "e8443d821d314bda1a86e462dff63ec877f4db5c0c98e7a7baabdd39e72ee33c"
+    }
+  ]
+}
