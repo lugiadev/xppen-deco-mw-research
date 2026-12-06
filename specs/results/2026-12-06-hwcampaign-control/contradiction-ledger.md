@@ -1880,3 +1880,78 @@ Only `0x08006A54` is inside `sub_80069A8`. The other four push 10-byte messages 
 **Consequence for the telemetry:** `seq` counts frames through **one** of five message paths, not all message
 traffic. A reader modelling `Δseq` as "all reports" would be wrong. The ratio is still valid — it counts parsed
 frames on the pen path — but the description was false and is corrected here.
+
+## CL-111 — RECOVERY NOT ESTABLISHED · **the release gate fails**
+
+The recovery assessment returns an explicit negative, and it is decisive rather than cautious.
+
+### The program command verifies nothing
+
+`cmd 3` at `0x08002D36`: after `BL sub_80024A6` at `0x08002DD0`, **`R0` is destroyed at `0x08002DDE` and never
+tested.** The store path `sub_80005F0` polls after writing and then `loc_8000B76` clears `PG` **without reading
+the poll result** — so `PGERR` (2), `WRPTERR` (3) and a timeout (5) are all invisible.
+
+`sub_80024A6` returns `(status == 0)` computed via `CLZ`/`LSRS` at `0x08000ACE`, **which is always 0**.
+`sub_80023F8` (erase) returns 0 unconditionally.
+
+**Two silent-skip paths — a bad chunk `sum8` at `0x08002D7E` and an out-of-range write at `0x08002DAE` — both
+still reply `{3, 1}` success.**
+
+> **"Successful flash" means the framing was well-formed. It does not mean the bytes landed.**
+
+### Two boot outcomes, and only one is recoverable
+
+The SP gate either returns cleanly (`0x0800271E`) or does `BX` and **never comes back** (`0x08002740`). There is
+**no watchdog** (`0x40003000` appears nowhere in the image) and `HardFault_handler` is `B .` at `0x08000A2C`.
+
+### Correction to CL-17
+
+CL-17 recorded that an erased boot-state store boots the application. **That stands, but the framing was too
+generous.** `R5` is re-derived every pass at `0x08002AD8..0x08002AF0`, all three exits go to `0x08002A66`, and
+`byte_20001C1A` is always 1.
+
+> **A bad write leaves the device serviceable *if and only if* the application's SP word is not plausible.**
+> If the SP word *is* plausible but the application is broken, the bootloader is gone.
+
+### The four failure modes
+
+| Mode | Verdict |
+|---|---|
+| Unsuccessful update | **unknown**, window-dependent |
+| Invalid application execution | **impossible to recover** |
+| Lost runtime enumeration | **impossible to recover** |
+| Settings preservation | partially possible, **lossy** — the erase takes the settings at page 98 **before a byte is written** |
+
+### The exact missing prerequisite
+
+**A `cmd 3` write into blank store slots followed by a hand power-cycle**, in the three-step form the dossier
+specifies. It is **not** a single latch write: `sub_80026D0` returns the *first* valid id-1 record, so a naive
+`state = 1` append is confounded by the existing record at `0x0801C240` and would prove nothing.
+
+**And no host implementation of the framed protocol exists in this repository at all** — every operation shells
+out to the vendor CLI, whose writes are labelled `FFF3` and whose `dfu` drives `MI_02`, the wrong interface,
+proven inert.
+
+### Preservation versus programming
+
+Two different facts, previously run together:
+
+- **The image** preserves the bootloader and all 2 KiB of `0x0801C000..0x0801C7FF` — verified on every build.
+- **Programming** erases pages 98–99 of that store **first**.
+
+## CL-112 — Build E has the same cave-ownership defect · **open**
+
+`headervalidate` places its 42-byte cave at `0x0800AB60`. Verified against the scatter table:
+
+| Cave | Address | Inside scatter source `0x0800AB08..0x0800ED3F`? |
+|---|---|---|
+| Build A builder | `0x0800AB08` | **yes** |
+| Build A receive | `0x0800AB4C` | **yes** |
+| Build E | `0x0800AB60` | **yes** |
+
+**Both builds are invalidated by the same defect.** The pipeline's `writable-region` check only tested
+`0x08003800..0x0800AB07 or a declared cave` — and a cave was accepted wherever it was declared, so the check
+never examined whether the declared region was owned. **The check let the defect through by construction.**
+
+Build E is otherwise clean: 46 changed bytes, 11 branches verified by Capstone *and* a second decoder in the
+test, seven checks pass, no overlap with Build A. **Its machine code is sound; its placement is not.**
