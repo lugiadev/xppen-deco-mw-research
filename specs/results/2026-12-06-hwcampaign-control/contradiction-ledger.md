@@ -1371,6 +1371,147 @@ from 52.08 µs (19200). With the arithmetic above, that question is already answ
 capture would confirm it and would measure the **inter-frame gap**, which is the panel's pacing signature —
 ~3.85 ms if it is pacing itself.
 
+## CL-83 — Resampling: FEASIBLE, EVALUATED, and **not worth building** · **branch closed**
+
+P22 said it fits. P21 said it does not pay. Those are different questions and both are now answered.
+
+**Best algorithm at each target, mean delivered-cursor error vs exact truth at 1100 mm/s:**
+
+| Target | Best | Error | Stock | Delta |
+|---|---:|---:|---:|---:|
+| 250 Hz | bounded causal extrapolation | 2.524 mm | 5.030 mm | **−2.51** |
+| 500 Hz | same | 1.268 mm | 3.535 mm | **−2.27** |
+| 1000 Hz | same | 0.854 mm | 3.213 mm | **−2.36** |
+
+**48 of 51 rows strictly better than stock**, 3 ties (stationary). First and second order are within 0.077 mm
+of each other — the simpler kernel wins.
+
+Then the three findings that make the gain irrelevant:
+
+**1. The bracketed cadence ceiling is 250 Hz, and it saturates at the delivered information rate.** At a 1000 Hz
+target the interpolator emits **182.0/s in window C** and supersedes **81.8 %** of its own work. A "1000 Hz
+interpolated stream" is **arithmetically impossible** on a one-report-per-frame drain. The causal ceiling is
+1000 Hz, but its residual lag is `v × 0.5 ms` — the floor of the whole branch.
+
+**2. Interpolation cannot help stalls, and the deficit is now in millimetres.** Across window C's stall runs,
+**3.00 periods elapse while the coordinate advances 1.01** — **8.54 mm of pen travel is missing at the median
+run and 28.48 mm at p95.** The reconstruction is being asked to smooth a coordinate sequence that is already
+that far short of the pen.
+
+**3. The direction-change gate is structurally blind.** Its turn cosine reads **exactly 1.000** at every turning
+sample and **−1.000** one slot later. Detecting a reversal from the report stream cannot be built within the
+budget — so bounded extrapolation will overshoot at reversals by **2.750 mm**, against 2.921 mm of lag removed.
+
+## CL-84 — The decision is settled by the owner's own configuration
+
+`XB-01` records **OpenTabletDriver's `HoverBridgeResampler` at 1000 Hz** in the owner's live profile, and **all
+four captures were taken below it.**
+
+So the host is already resampling to 1000 Hz on this device. A firmware resampler would receive the same input
+and could produce the same set of outputs — **it has no informational advantage, and it would add the MCU's
+buffering latency ahead of a filter that already exists and can be tuned.**
+
+The only consumer that gains is a **raw-HID reader that bypasses OTD** — and for that, a host-side predictor is
+the right answer too, because it can be updated without flashing anything.
+
+## CL-85 — Correction: the wire is 200 counts/mm, not 110
+
+`110 counts/mm` cannot apply to wire counts: window C's coordinates would span **300.7 mm on a 203.2 mm panel**.
+The wire is **200 counts/mm**; 110 counts/mm is the *physical* scale after the transform.
+
+This matters for every millimetre figure in this dossier and in P6's geometry. Recorded as a live discrepancy
+between the wire scale and the physical scale — both numbers are real, they measure different stages.
+
+## CL-86 — CL-24 closes in millimetres
+
+P21 quantified what P3 and P4 found qualitatively: during window C's stalls, wall-clock time advances **3.00
+periods** while the coordinate advances **1.01**, leaving **8.54 mm median / 28.48 mm p95** of pen travel
+unreported.
+
+**That is missing samples, not lag, not jitter, and not a host artefact.** The panel stops producing during the
+stall and resumes — and the resumption does not catch up, which is why the coordinate only advances one period
+regardless of stall length.
+
+**CL-24 final status: source-side sample loss, quantified. Not releasable by firmware.**
+
+## CL-87 — Stalls are NOT periodic · **refuted on four independent tests**
+
+The most valuable negative of phase 3. If stalls were scheduled — a 10 ms/100 ms timer collision, frequency
+hop, or recalibration — there would be a lever. There is not.
+
+| Test | Result |
+|---|---|
+| Rayleigh, 10 ms | C `R = 0.101, Z = 1.86, p = 0.156` |
+| Rayleigh, 100 ms | `p = 0.311` |
+| Occupancy spectrum vs shuffled-gap null | `p = 0.652` at 10.6 ms, `p = 0.657` at 100.6 ms |
+| Slot-ordinal residues N = 2..64 | best N = 37, Bonferroni **2.27** |
+
+One ~250 ms envelope survives (`p = 0.002`) but dies under whole-grid correction (`p = 0.299`) — and its
+spectrum rank-correlates **0.569** with the pen's own speed spectrum. **It is the hand, not a scheduler.**
+
+P19's static read agrees: the report builder has one call site, no timer, no re-send path.
+**There is no 10 ms/100 ms collision to find.**
+
+## CL-88 — The gate is HOVER STATE, and the ratio is enormous · **the real result**
+
+> **2 holes in 9,677 had the nib down at both ends. 0.15 holes/s pooled, against 7.2/s in hover.**
+
+That is roughly **48×**. Pen-down is essentially clean; hover is where the losses live.
+
+**And speed does not survive cross-window.** Window D hovers at **83 mm/s** and loses **18.30 holes/s**; window C
+moves at **616 mm/s** and loses **17.64/s**. Nearly identical loss rates at 7.4× the speed. **Speed is not the
+variable. Hover is.**
+
+This supersedes the motion-degradation framing that has named this question since pass 6. It was never about
+motion. It is about the pen being out of contact.
+
+## CL-89 — Stalls cluster in time, and the predictor is the previous hole
+
+`P(hole | n good slots since last hole)` = **0.494 / 0.341 / 0.225 / 0.086 / 0.032** for n = 0/1/2/3/4–6.
+
+A **~14 ms recovery transient**, present in all three speed bands (0.692 / 0.324 / 0.063), with the bump at
+**9× / 6× / 3×** each band's own post-recovery rate. Nothing else approaches this. Best sample-level feature is
+200 ms mean speed at **AUC 0.660** — and its paired control moves only +16.6 mm/s on a 786 median, about 2 %.
+
+So: **one hole makes the next one much more likely, for about 14 ms.** Whatever the panel is doing when it
+stalls, it keeps doing it briefly.
+
+## CL-90 — The coordinate is stale-held, not delayed
+
+**Coordinate advance is exactly one period in 76 % of window C's holes, at every stall length k.**
+
+A delayed fresh sample would advance by k. A stale hold advances by one. **The data during a stall is not late —
+it does not exist.** This independently confirms P3's anomaly and P21's 8.54 mm median deficit.
+
+## CL-91 — Two mechanisms survive; this instrument cannot separate them
+
+USART2 runs at 115200 with **82 % of the wire idle**, so **MCU buffer overflow is excluded**. No host or transport
+setting, no timer, no count gate, no frequency hop above 1 ms (residual −1.5..+1.9 ms, no trend), no timebase
+step (offset 383 µs both sides of a hole). 181/181 holes had a read pending throughout.
+
+| Mechanism | Signature |
+|---|---|
+| **The panel stops sending 1–3 frames** | line goes idle |
+| **One character is lost and `sub_800990C` resyncs** | costs exactly one report — matches the 1-slot signature of **60 %** of holes |
+
+Both must now also explain the 14 ms recovery shape.
+
+**The decisive measurement is unchanged in kind and different in parameters:** a UART trace of USART2 RX across
+one hover — **do the ten bytes arrive during a hole?**
+- **Yes** → firmware-reachable, and a resync or framing fix could recover up to 14 % of reports.
+- **No, the line goes idle in step** → nothing this repository can patch.
+
+## CL-92 — Correction to the slot accounting, and to my own earlier threshold
+
+P20 recomputed the slot ordinals by accumulating `round(dt/b)` rather than rounding absolute time, making every
+count **invariant to the fitted period** (forcing 4.668 or 4.716 on window D gives identical 2,568 slots, 141
+missing, 49 holes).
+
+It also showed that my earlier `dt > 6 ms` threshold reports **352 events summing to 518 missing slots against a
+measured 359** — an impossible account. The corrected slot definition reproduces P3's numbers exactly.
+
+**Anything in this ledger that quoted a `dt` threshold count is superseded by the slot-ordinal accounting.**
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

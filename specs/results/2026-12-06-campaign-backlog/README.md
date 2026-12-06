@@ -402,15 +402,15 @@ easy to misrepresent.
 
 | ID | Item | Status |
 |---|---|---|
-| R1 | Linear interpolation between bracketing real reports | active |
-| R2 | Higher-order (cubic / Catmull-Rom / Hermite) | active |
-| R3 | Bounded extrapolation from the last 2–3 samples, with distance and time bounds | active |
-| R4 | Adaptive prediction — velocity/acceleration gated, disabled on direction change | active |
-| R5 | Hybrid: interpolate when a next sample exists, extrapolate only inside a bounded window, hold otherwise | active |
-| R6 | Missing-slot compensation for window C's stall pattern | active |
-| R7 | Target cadences 250 / 500 / 1000 Hz | active |
+| R1 | Linear interpolation between bracketing real reports | **done** — measured; beats a plain hold only at 250 Hz |
+| R2 | Higher-order (cubic / Catmull-Rom / Hermite) | **done** — cubic within 0.077 mm of linear; ship the simpler kernel |
+| R3 | Bounded extrapolation from the last 2–3 samples, with distance and time bounds | **done** — bounded causal extrapolation is the best scheme at every target |
+| R4 | Adaptive prediction — velocity/acceleration gated, disabled on direction change | **REFUTED** — turn cosine 1.000 at the turn, -1.000 one slot later; gate cannot be built |
+| R5 | Hybrid: interpolate when a next sample exists, extrapolate only inside a bounded window, hold otherwise | **done** — hybrid evaluated |
+| R6 | Missing-slot compensation for window C's stall pattern | **refuted** — cannot help stalls: 8.54 mm median / 28.48 mm p95 of travel is simply absent |
+| R7 | Target cadences 250 / 500 / 1000 Hz | **done** — 250 / 500 / 1000 evaluated |
 | R8 | Feasibility | **done** — FEASIBLE; 38-87 cy/report; constraint is placement not capacity |
-| R9 | Comparison against OpenTabletDriver-side resampling | active |
+| R9 | Comparison against OpenTabletDriver-side resampling | **done** — OTD runs `HoverBridgeResampler` at 1000 Hz; captures taken below it |
 
 ### Metrics every evaluation must report
 

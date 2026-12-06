@@ -112,6 +112,14 @@ success criterion changes.
 | **H-AY** | the panel paces itself at ~211/s at 115200, idling ~3.85 ms per frame | **supported** | two independent routes | CL-80 |
 | **H-AZ** | the open sequence (B2 02 MM) is a mode transition that could change panel pacing | **live, leading** | it is the only thing that changes the link; M must be echoed | CL-82 |
 
+| **H-BA** | firmware resampling improves delivered accuracy | **supported on measurement, moot in practice** | -2.3 to -2.5 mm better than stock | OTD already does it host-side |
+| **H-BB** | firmware resampling is worth building | **refuted** | bracketed ceiling 250 Hz; OTD already at 1000 Hz; stalls unaffected | CL-83/84 |
+
+| **H-BC** | stalls are periodic (timer collision, frequency hop) | **refuted** | 4 tests, all non-significant | CL-87 |
+| **H-BD** | hover/nib state is the gate | **supported** | 2/9677 pen-down holes vs 7.2/s hover | CL-88 |
+| **H-BE** | a lost character + parser resync costs exactly one report and explains 60 % of holes | **live** | matches the 1-slot signature | needs a UART trace |
+| **H-BF** | the panel stops sending during a hole | **live** | the alternative to H-BE | needs a UART trace |
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

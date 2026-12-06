@@ -8,15 +8,37 @@ import { advance, allIntervals, aucTable, collect, decileProfile, pairedBeforeAf
 import { printStructure } from "./structure.ts";
 import { median } from "./stats.ts";
 
-const files = process.argv.slice(2);
+const args = process.argv.slice(2);
+const files = args.filter((a) => !a.startsWith("--"));
 if (!files.length) {
-	console.error("usage: bun run scripts/stalls/run.ts <pcap ...>");
+	console.error("usage: bun run scripts/stalls/run.ts <pcap ...> [--inventory]");
 	process.exit(2);
 }
 const W: Window[] = files.map(loadWindow);
 const frame: Frame = bbox(W);
 const C = W.find((x) => x.name === "C")!;
 const h = (s: string) => console.log(`\n## ${s}\n`);
+
+// `--inventory` prints the full hole table for every window as markdown and stops. It is the source
+// for specs/results/2026-12-06-p20-stall-gating/01-stall-inventory.md.
+if (args.includes("--inventory")) {
+	for (const w of W) {
+		const st = [...w.stalls].sort((a, b) => a.onsetMs - b.onsetMs);
+		console.log(`\n## Window ${w.name} — ${st.length} holes, ${st.reduce((a, s) => a + s.missing, 0)} missing slots\n`);
+		console.log(
+			"| # | onset ms | capture t ms | k | missing | before x | before y | p | tag | after x | after y | p | tag | step |",
+		);
+		console.log("| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |");
+		st.forEach((s, i) => {
+			const a = w.reps[s.before]!;
+			const c = w.reps[s.after]!;
+			console.log(
+				`| ${i + 1} | ${(s.onsetMs - w.t0Ms).toFixed(0)} | ${s.onsetMs.toFixed(0)} | ${s.k} | ${s.missing} | ${a.x} | ${a.y} | ${a.p} | 0x${a.tag.toString(16)} | ${c.x} | ${c.y} | ${c.p} | 0x${c.tag.toString(16)} | ${Math.hypot(c.x - a.x, c.y - a.y).toFixed(0)} |`,
+			);
+		});
+	}
+	process.exit(0);
+}
 
 h("1. Slot accounting (independent recompute)");
 console.log("| W | reports | b ms | slots | missing | missing % | Hz | holes | slots in holes | k set |");

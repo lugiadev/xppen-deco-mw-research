@@ -63,6 +63,10 @@ judged exactly as hard as external ones.
 
 | P19 | Pi / DeepSeek | CL-61 reconciliation | **outstanding** | resolved a four-way contradiction by finding the failing claim; re-derived the residue test properly; showed the 4.716 ms period says nothing about frame length | none found |
 
+| P21 | Pi / DeepSeek | Resampling algorithms | **outstanding** | quantified the whole branch in mm; found the bracketed ceiling, the blind gate, and that OTD already runs it; corrected its own draft twice | none found |
+
+| P20 | Pi / DeepSeek | Stall gating | **outstanding** | best statistics of the campaign: 4 periodicity tests, a paired-control design, and it found the hover gate; corrected its own slot accounting | none found |
+
 ---
 
 ## 2. Recurring analytical mistakes

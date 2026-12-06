@@ -164,14 +164,17 @@ say("closes its bracket arrives, and the drain is one report per USB frame, so r
 say("cadence adds grid instants that are superseded before a frame frees up. The emitted rate");
 say("therefore converges to the information rate from *below*, and never reaches the target.");
 say();
-say("| target Hz | information Hz | hold emitted/s | linear emitted/s | linear dropped | extrapQuad emitted/s | extrapQuad distinct/s |");
+const infoC = (series.C.samples.length - 1) / (series.C.samples.at(-1)!.tMs / 1000);
+say(`Window C carries **${f(infoC, 2)} Hz** of information, not 212 Hz: the nominal slot cadence is 212 Hz and 14.1 % of the slots carry no report. Both columns below name their own quantity.`);
+say();
+say("| target Hz | info Hz (window C) | hold emitted/s | linear emitted/s | linear dropped | extrapQuad emitted/s | extrapQuad distinct/s |");
 say("| ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
 for (const cad of [212, 250, 300, 400, 500, 750, 1000]) {
 	const h = emit(series.C, "hold", cad);
 	const l = emit(series.C, "linear", cad);
 	const e = emit(series.C, "extrapQuad", cad);
 	say(
-		`| ${cad} | 212 | ${f(h.emittedPerSec, 1)} | ${f(l.emittedPerSec, 1)} | ${pct(l.droppedFraction)} | ${f(e.emittedPerSec, 1)} | ${f(e.distinctPositionsPerSec, 1)} |`,
+		`| ${cad} | ${f(infoC, 2)} | ${f(h.emittedPerSec, 1)} | ${f(l.emittedPerSec, 1)} | ${pct(l.droppedFraction)} | ${f(e.emittedPerSec, 1)} | ${f(e.distinctPositionsPerSec, 1)} |`,
 	);
 }
 say();
@@ -203,6 +206,32 @@ for (const a of ALGO_ORDER) {
 say();
 
 // ─── 8 ──────────────────────────────────────────────────────────────────────────────────────
+say("**FACT (of the model) — interpolation's sign depends on the cadence, and that is the only");
+say("interesting thing about it.** Delta against stock, on all 51 rows (17 trajectories × 3 cadences):");
+say();
+say("| algo | rows better than stock | best delta mm | worst delta mm | at 250 Hz (line 1100) | at 500 Hz | at 1000 Hz |");
+say("| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
+for (const a of ALGO_ORDER) {
+	const deltas: number[] = [];
+	for (const traj of TRAJECTORIES) {
+		for (const cad of CADENCES) deltas.push(cursorError(traj, cad, a).mean - cursorError(traj, cad, "hold").mean);
+	}
+	const line1100 = TRAJECTORIES.find((t) => t.id === "line1100")!;
+	const at = CADENCES.map((cad) => cursorError(line1100, cad, a).mean - cursorError(line1100, cad, "hold").mean);
+	say(
+		`| ${a} | ${deltas.filter((d) => d < 0).length} / ${deltas.length} | ${f(Math.min(...deltas))} | ${f(Math.max(...deltas))} | ${at.map((d) => (d >= 0 ? "+" : "") + f(d)).join(" | ")} |`,
+	);
+}
+say();
+say("The bracketed family flips sign at 500 Hz. **At a 250 Hz target it beats a plain hold by up to");
+say("0.25 mm; at 500 Hz and above it loses to a plain hold by up to 0.59 mm.** The reason is not");
+say("interpolation getting worse — it is the *baseline* getting better. A hold on a 4 ms dispatch grid");
+say("is starved by its own grid; at 1000 Hz it is starved by nothing but the wire, and then the");
+say("bracketed stream's inability to emit is what costs. Any argument for interpolation therefore has to");
+say("be an argument for a *low* target cadence, which is the same thing as an argument against");
+say("running it in firmware at all.");
+say();
+
 say("## 10. Steady motion versus a stall — the two questions have different answers");
 say();
 say(`Window B steady probes: ${prSteady.length}. Window C probes across a real gap of 2.5+ slots: ${prStall.length}.`);

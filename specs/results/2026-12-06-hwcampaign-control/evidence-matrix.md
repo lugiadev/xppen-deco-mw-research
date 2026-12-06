@@ -205,6 +205,21 @@ is where the ceiling lives.
 | 157 | '91 bit-times matches a 9-byte frame' | **withdrawn - numerology at the wrong baud** | V | CL-79 | at 115200 the period is 543 bit-times |
 | 158 | Second operating state | opened state (19200 + HW08 blob) never observed | V | CL-81 | 115200 is the live streaming state |
 
+| 159 | Best resampler | bounded causal extrapolation, -2.3 to -2.5 mm | E | P21, 51-row sweep | feasible |
+| 160 | Bracketed cadence ceiling | **250 Hz**; saturates at the delivered info rate | V | P21: 182.0/s emitted at a 1000 Hz target in window C | a 1000 Hz interpolated stream is impossible |
+| 161 | Stall deficit in mm | **8.54 mm median, 28.48 mm p95** | V | P21 | 3.00 periods elapsed, coordinate advanced 1.01 |
+| 162 | Direction-change gate | **structurally blind** - turn cosine 1.000 then -1.000 | V | P21 | overshoot 2.750 mm vs 2.921 mm lag removed |
+| 163 | OTD resampler already in use | `HoverBridgeResampler` @ 1000 Hz, captures taken below it | V | P21, XB-01 | firmware has no informational advantage |
+| 164 | Wire coordinate scale | **200 counts/mm**, not 110 | V | P21 | 110 is the physical scale after transform |
+
+| 165 | Stall periodicity | **refuted** on 4 independent tests; no 10/100 ms collision | V | P20 Rayleigh, spectrum, residuals | the 250 ms envelope is the hand (rho 0.569) |
+| 166 | **Stall gate** | **HOVER STATE** - 2 of 9677 holes had the nib down | V | P20 | 0.15/s vs 7.2/s = ~48x |
+| 167 | Speed as a predictor | **fails cross-window** - D at 83 mm/s loses 18.30/s, C at 616 loses 17.64/s | V | P20 | supersedes the motion framing |
+| 168 | Recovery transient | ~14 ms; P(hole) 0.494 falling to 0.032 over 4-6 good slots | V | P20 | 9x/6x/3x each band's baseline |
+| 169 | Coordinate during a stall | **stale-held** - advances 1 period in 76 % of holes at every k | V | P20 | confirms P3 and P21 |
+| 170 | MCU buffer overflow | **excluded** - 82 % of the wire idle | V | P20 | — |
+| 171 | Slot accounting | accumulate `round(dt/b)`, invariant to fitted period | V | P20 | my dt>6ms threshold was an impossible account |
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

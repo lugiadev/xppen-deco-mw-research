@@ -1,7 +1,7 @@
 ---
 id: XPD-RES-2026-12-06-p21-resample-algorithms
 kind: research
-title: "Firmware resampling is dominated by construction: interpolation cannot deliver the cadence it promises, extrapolation buys lag with overshoot at a wash, and the host already runs the same arithmetic at 1000 Hz on the same reports"
+title: "Firmware resampling is dominated by construction: interpolation cannot deliver the cadence it promises, extrapolation trades lag for overshoot and comes out even, and the host already runs the same arithmetic at 1000 Hz on the same reports"
 scope: [report-rate, resampling, latency, jitter, offline-analysis]
 lifecycle: active
 reviewed: 2026-12-06
@@ -9,7 +9,7 @@ date: 2026-12-06
 baseline: "9c4619b"
 evidence:
   - "offline: bun run scripts/resample/run.ts over artifacts/captures/p1-20261206T020502Z-usbpcap-win{A,B,C,D}.pcap"
-  - "offline: scripts/resample/{series,algos,emitter,metrics,motion,synthetic,syntheticReport}.ts, 8 assertions in resample.test.ts"
+  - "offline: scripts/resample/{series,algos,emitter,metrics,motion,synthetic,syntheticReport}.ts, 8 tests in resample.test.ts"
   - "device: artifacts/manifests/XA-0f845c07784c-p1-a.md"
   - "device: artifacts/manifests/XA-3e8862e5299b-p1-b.md"
   - "device: artifacts/manifests/XA-283746d694ee-p1-c.md"
@@ -35,37 +35,56 @@ bun run scripts/resample/run.ts
 ## 0. Answer
 
 **FACT — the rule this whole branch lives under.** A resampled report is not an independent
-physical sample. Every table here states the **information rate (212 Hz, measured)** next to the
-**emission rate (the target, manufactured by choosing when to send)**. Nothing below claims a
-measurement that was not made. The measured stream carries one physical sample per `4.716 ms` slot
-in three of four windows and loses 14.1 % of its slots in the fourth; that is the entire
-information budget, and resampling redistributes it.
+physical sample. Every table here states the **information rate** — 212 Hz nominal slot cadence,
+210.81 Hz measured in window B, 182.01 Hz measured in window C — next to the **emission rate** (the
+target, manufactured by choosing when to send). Nothing below claims a measurement that was not
+made. The measured stream carries one physical sample per `4.716 ms` slot in three of four windows
+and loses 14.1 % of its slots in the fourth; that is the entire information budget, and resampling
+redistributes it.
 
 **FACT — the best-performing algorithm at each target cadence.** "Best" is measured as mean
 delivered-cursor error against an exact ground truth (§9), i.e. *where the cursor is versus where
 the pen is*, which is the only metric that prices latency and accuracy together.
 
-| target | information | best variant | mean cursor error | stock (report-and-hold) | delta |
-| ---: | ---: | --- | ---: | ---: | ---: |
-| 250 Hz | 212 Hz | bounded quadratic extrapolation | 2.524 mm at 1100 mm/s | 5.030 mm | **−2.51 mm** |
-| 500 Hz | 212 Hz | bounded quadratic extrapolation | 1.268 mm at 1100 mm/s | 3.535 mm | **−2.27 mm** |
-| 1000 Hz | 212 Hz | bounded quadratic extrapolation | 0.854 mm at 1100 mm/s | 3.213 mm | **−2.36 mm** |
+| target | information (nominal / measured) | best variant | mean cursor error | stock (report-and-hold) | delta |
+| ---: | --- | --- | ---: | ---: | ---: |
+| 250 Hz | 212 / 210.81 Hz | bounded causal extrapolation | 2.524 mm at 1100 mm/s | 5.030 mm | **−2.51 mm** |
+| 500 Hz | 212 / 210.81 Hz | bounded causal extrapolation | 1.268 mm at 1100 mm/s | 3.535 mm | **−2.27 mm** |
+| 1000 Hz | 212 / 210.81 Hz | bounded causal extrapolation | 0.854 mm at 1100 mm/s | 3.213 mm | **−2.36 mm** |
 
 (MODEL, `line 1100 mm/s`, window-B timing.) The winner is the same at every cadence and on every
-trajectory tested: **bounded causal extrapolation, second order, with a 3 mm / one-period bound**.
-Interpolation never wins at any cadence, any speed or any trajectory: it is `+0.008` to `+0.143 mm`
-*worse* than stock in every row of §9.
+trajectory tested: **bounded causal extrapolation**, with a 3 mm / one-period bound. It beats or ties
+stock on all 51 rows (17 trajectories × 3 cadences) and is strictly better on 48; the three ties are
+the stationary trajectory, where there is nothing to win.
+
+Order barely matters and should not be overclaimed. On straight paths and on abrupt reversals first
+and second order are identical to three decimals, because the acceleration term is either zero or
+clamped. Second order wins where the path curves — `circle r=25 at 600 mm/s`, **0.180 vs 0.243 mm** at
+1000 Hz; smooth `reversal 650 mm/s`, **0.525 vs 0.601 mm** — and loses on 27 of 51 rows by under
+0.003 mm where the extra term only adds quantisation noise. Overall second order is ahead by at most
+0.077 mm. **Ship the simpler kernel if anyone builds this; the second-order term buys 0.06 mm.**
+
+**FACT — interpolation's sign flips at 500 Hz, and that is the honest answer on it.** Against stock,
+the bracketed family is better on **16 of 51 rows** and worse on **34**. The 16 are exactly the 250 Hz
+column; at 500 and 1000 Hz it loses on every trajectory. Best case −0.246 mm, worst +0.595 mm. The
+reason is not interpolation degrading — it is the *baseline* improving: a hold on a 4 ms dispatch grid
+is starved by its own grid, and at 1000 Hz it is starved by nothing but the wire. So any argument for
+interpolation is an argument for a **low** target cadence, which is the same as an argument for not
+putting it in firmware.
 
 **FACT — interpolation cannot deliver the cadence it promises.** Window C, `linear`/`catmullRom`/
 `hermite`/`hybrid` at a 1000 Hz target: **182.0 reports/s emitted, 81.8 % of grid instants
 superseded**. A bracketed value cannot exist before the report that closes its bracket lands, and
 the firmware drains one record per USB frame, so a 1000 Hz interpolated stream is arithmetically
-impossible. The emitted rate converges to the information rate from *below* and stops (§8).
+impossible. Worse, the ceiling is not the nominal 212 Hz: it is the **delivered** information rate of
+the window, 182.01 Hz, and the emitted rate converges to it from below and stops (§8).
 
-**FACT — the crossover.** There is no speed at which bracketed interpolation beats stock; the
-family's lag is entailed by the method, so the crossover is not a threshold, it is absent. For
-causal extrapolation the crossover exists but is a **shape** exchange, not a threshold: at an
-abrupt reversal it removes `v × 2.92 ms` of lag and adds a comparable overshoot.
+**FACT — the crossover is a cadence threshold, not a speed threshold.** The bracketed family's sign
+against stock is set by the target cadence and not by pen speed: at 250 Hz it wins at every speed
+tested (−0.013 mm at 60 mm/s through −0.246 mm at 1100), and at 500 and 1000 Hz it loses at every speed
+tested. Its lag is entailed by the method, so there is no velocity at which it turns around. For causal
+extrapolation the exchange is real but is a **shape** swap rather than a threshold: at an abrupt
+reversal it removes `v × 2.92 ms` of lag and adds a comparable overshoot.
 
 | at a 4 ms-corner reversal | lag removed | overshoot added | verdict |
 | --- | ---: | ---: | --- |
@@ -75,9 +94,12 @@ abrupt reversal it removes `v × 2.92 ms` of lag and adds a comparable overshoot
 
 (MODEL, §6 and §9.) The crossovers we can actually defend are the *cadence* ceilings:
 
-- **Bracketed family: 212 Hz.** Above the information rate the target adds nothing, and the 1000 Hz
-  target delivers *fewer* reports (182.0/s) than a 212 Hz target does (173.0/s → 212.0/s for a plain
-  hold). The honest ceiling is the information rate, which the device already meets.
+- **Bracketed family: 250 Hz, and it is a ceiling it can only fall from.** It beats a plain hold on
+  exactly the 16 non-stationary rows at that cadence (−0.246 mm best) and loses to a plain hold on all
+  34 rows at 500 and 1000 Hz (+0.595 mm worst). Its emitted rate saturates at the delivered
+  information rate — 182.0/s in window C — from 250 Hz upward, so every target above that changes
+  nothing but the waste. That is the honest answer to "which cadence", and note that 250 Hz is a
+  *setting* rather than an implementation: the host can choose it without a firmware change.
 - **Causal family: 1000 Hz**, because that is exactly one report per `bInterval = 1` frame, and
   because the residual lag after perfect prediction is half the dispatch grid — `v × 0.5 ms`, the
   floor of the whole branch (§11). Below that there is nothing left to win; the bus cannot go faster.
@@ -88,7 +110,7 @@ abrupt reversal it removes `v × 2.92 ms` of lag and adds a comparable overshoot
 | --- | ---: | ---: |
 | stock (hold) | 0.428 mm | 4.974 mm |
 | linear interpolation | 0.023 mm | 1.697 mm |
-| quadratic extrapolation | 0.105 mm | 2.898 mm |
+| causal extrapolation | 0.105 mm | 2.898 mm |
 
 Interpolation recovers a real measurement **18×** better than stock in steady motion and **2.9×**
 across a stall — it looks like a stall fix. It is not: across a stall, the delivered coordinate
@@ -97,13 +119,18 @@ faithful to the *coordinate sequence* and wrong about the *pen path* by **8.54 m
 stall run and 28.48 mm at p95**. You cannot interpolate information that was never sampled.
 
 **Verdict: do not build it.** The one variant with a positive exchange rate is causal bounded
-extrapolation, it is worth 0.10–2.36 mm of cursor error in smooth motion, it *loses* at hard
-reversals, and the host already runs the same arithmetic on the same reports: the owner's
-OpenTabletDriver profile has `HoverBridge.HoverBridgeResampler` at `1000.0 Hz`, and all four
-captures were taken *below* it. Firmware would be a second implementation of a solved problem,
-upstream, where it has strictly less information about host timing, for a `device-write` gate. The
-one consumer that would benefit is a raw-HID reader that bypasses OTD entirely, and for that reader
+extrapolation, it is worth 0.10–2.36 mm of cursor error in smooth motion, its margin collapses and its
+error changes character at hard reversals (§0 crossover, §6), and the host already runs the same
+arithmetic on the same reports: the owner's OpenTabletDriver profile has
+`HoverBridge.HoverBridgeResampler` at `1000.0 Hz`, and all four captures were taken *below* it.
+Firmware would be a second implementation of a solved problem, upstream, where it has strictly less
+information about host timing, for a `device-write` gate. The one consumer that would benefit is a raw-HID reader that bypasses OTD entirely, and for that reader
 the honest recommendation is a host-side predictor, not a firmware patch.
+
+This is a **should**, not a **can**. The sibling feasibility study
+(`XPD-RES-2026-12-06-p22-resample-feasibility`) establishes that the MCU can afford it — 0.21 % of the
+core, ~72 B of RAM, 250–900 B of flash — and that verdict stands. Feasible and worth doing are
+different questions, and only the second one is answered here.
 
 ## 1. The scale, because the brief and the artifact disagree by 1.818×
 
@@ -141,7 +168,7 @@ The first family is the honest accuracy claim and needs no model. The second fam
 **FACT — the leave-k-out design cannot leak.** The withheld report is removed from the train the
 estimator sees, the query instant is the withheld report's own timestamp, and every exposed
 neighbour is a real sample from elsewhere in the capture. `resample.test.ts` asserts both
-properties, asserts that `hold`/`linear`/`catmullRom` pass through a real sample when queried at its
+properties (8 tests), asserts that `hold`/`linear`/`catmullRom` pass through a real sample when queried at its
 own time, and asserts that the emitter never exceeds one report per USB frame.
 
 **FACT — the emitter models the real drain.** `EP 0x83` is `bInterval = 1`: one record per 1 ms
@@ -181,9 +208,9 @@ so. Window D's `still fraction` of 62.8 % is why its p50 speed reads 0 mm/s.
 
 ## 4. Emission profile — what actually leaves the device
 
-**FACT.** Every row carries information at 212 Hz. The emission rate is bought by choosing when to
-send, not by measuring more often. Window B (steady), then the same table for window C, are in the
-instrument output; the load-bearing rows:
+**FACT.** Every row carries information at the rate the source actually delivers — 210.81 Hz in
+window B, 182.01 Hz in window C — while the emission rate is bought by choosing when to send, not by
+measuring more often. The full tables are in the instrument output; the load-bearing rows:
 
 | algo | target Hz | emitted/s | distinct positions/s | latency mean / p95 / max ms | interval p50 / p95 / p99 ms | superseded |
 | --- | ---: | ---: | ---: | --- | --- | ---: |
@@ -287,31 +314,42 @@ between consecutive reports; at rest it should be zero and the quantisation floo
 
 **FACT — no variant is unstable at rest.** Nothing oscillates, nothing rings, nothing drifts: the
 median emitted step is zero for every algorithm at every cadence. The worst case is a 250 Hz
-predictor, whose p99 step is 0.023 mm and which manufactures a step above 0.02 mm on 1.7 % of frames
-— 23 µm of cursor twitch on a still pen. That is below the noise floor of the device in window A
-(p99 |ΔX| = 2 counts = 0.010 mm) plus one quantisation step, and it is not a disqualifier. **The
-"predictors are noisy at rest" worry does not survive measurement here**, because the velocity a
-predictor multiplies is zero when the pen is still.
+predictor, whose p99 step is 0.0231 mm against a hold's 0.0100 mm — it roughly **doubles** the
+visible twitch at rest, from 10 µm to 23 µm, on 1.7 % of frames. At the tablet's 1920-pixel host
+mapping that is a fifth of a pixel, so it is not a disqualifier, but it is a real cost and it is the
+one the 250 Hz cadence pays that 1000 Hz does not (0.0121 mm p99). **The "predictors are noisy at
+rest" worry does not survive measurement here** — the velocity a predictor multiplies is zero when
+the pen is still — **but it is not exactly zero either, and the noise it multiplies is quantisation.**
 
 ## 8. The cadence ceiling
 
-**FACT.** Window C, target cadence swept:
+**FACT.** Window C, target cadence swept. Window C carries **182.01 Hz** of information, not 212 Hz:
+the nominal slot cadence is 212 Hz and 14.1 % of the slots carry no report. Both columns name their
+own quantity.
 
-| target Hz | information Hz | hold emitted/s | linear emitted/s | linear superseded | extrapQuad emitted/s | extrapQuad distinct/s |
+| target Hz | info Hz (window C) | hold emitted/s | linear emitted/s | linear superseded | extrapQuad emitted/s | extrapQuad distinct/s |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 212 | 212 | 212.0 | 173.0 | 18.4 % | 212.0 | 196.6 |
-| 250 | 212 | 250.0 | 181.0 | 27.6 % | 250.0 | 226.9 |
-| 300 | 212 | 300.0 | 181.7 | 39.5 % | 300.0 | 271.3 |
-| 400 | 212 | 400.0 | 181.9 | 54.5 % | 400.0 | 355.6 |
-| 500 | 212 | 500.0 | 181.8 | 63.6 % | 500.0 | 435.9 |
-| 750 | 212 | 750.0 | 181.9 | 75.7 % | 750.0 | 657.3 |
-| 1000 | 212 | 1000.0 | **182.0** | **81.8 %** | 1000.0 | 824.3 |
+| 212 | 182.01 | 212.0 | 173.0 | 18.4 % | 212.0 | 196.6 |
+| 250 | 182.01 | 250.0 | 181.0 | 27.6 % | 250.0 | 226.9 |
+| 300 | 182.01 | 300.0 | 181.7 | 39.5 % | 300.0 | 271.3 |
+| 400 | 182.01 | 400.0 | 181.9 | 54.5 % | 400.0 | 355.6 |
+| 500 | 182.01 | 500.0 | 181.8 | 63.6 % | 500.0 | 435.9 |
+| 750 | 182.01 | 750.0 | 181.9 | 75.7 % | 750.0 | 657.3 |
+| 1000 | 182.01 | 1000.0 | **182.0** | **81.8 %** | 1000.0 | 824.3 |
+
+At a 212 Hz target the bracketed stream emits 173.0/s — *below* the information rate, because a grid
+coarser than the arrival spacing leaves some arrivals with no grid instant to attach to. From
+250 Hz upward it lands on **182.0/s: exactly the rate at which the device delivers information**, and
+no cadence setting moves it. Across a 5× range of target, the bracketed emitted rate moves by 1.0/s
+and the superseded fraction goes from 27.6 % to 81.8 %. The knob is connected to the waste, not to
+the output.
 
 Two ceilings, and they are different in kind:
 
-- **Bracketed: the information rate, 212 Hz.** The emitted rate is flat from 250 Hz upward. The target
-  above 212 Hz is a budget nobody can spend, and 81.8 % of the work at a 1000 Hz target is thrown
-  away after it has been computed.
+- **Bracketed family: the delivered information rate, 182.01 Hz in window C** — not the nominal
+  212 Hz slot cadence, and not the target. The emitted rate is flat from 250 Hz upward, and at a
+  1000 Hz target 81.8 % of the work is thrown away after it has been computed. A bracketed stream
+  cannot even reach the rate at which the device is already delivering.
 - **Causal: 1000 Hz, and that is hard.** One record per `bInterval = 1` frame is the entire USB
   full-speed budget for this endpoint; there is no faster dispatch. Past 1000 Hz the target asks for
   two reports in one frame, which the transport will not do.
@@ -341,17 +379,25 @@ Excerpt, `extrapQuad` versus stock (full 51-row table in the instrument output):
 | step 18 mm / 120 ms | 1000 | 0.492 | 0.512 | 0.513 | 0.386 | −0.106 |
 | stationary | any | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 |
 
-**FACT (of the model) — the three results that decide the branch.**
+**FACT (of the model) — the four results that decide the branch.**
 
-1. **Bounded quadratic extrapolation wins on all 51 rows, at all three cadences, on every
-   trajectory.** Delta ranges from −0.105 mm to −2.506 mm.
-2. **Interpolation loses on all 51 rows.** Every bracketed variant is worse than simply holding the
-   newest report, by +0.008 mm at 60 mm/s and +0.143 mm at 1100 mm/s. This is structural, not an
-   implementation artefact: a bracketed value describes an instant **earlier** than the report it
-   replaced, so its lag error is larger before its accuracy advantage is counted at all. §4 shows the
-   same thing from the emission side — the stream it manages to deliver is 182–211 Hz, not 1000 Hz.
-3. **`adaptive` and `extrapQuad` are the same algorithm in practice**, because the gate never closes
+1. **Bounded causal extrapolation wins on all 51 rows, at all three cadences, on every trajectory.**
+   Strictly better on 48; the three ties are the stationary case. Delta ranges from −0.105 mm to
+   −2.506 mm against stock.
+2. **First and second order are within 0.077 mm of each other**, and first order is ahead on 27 of 51
+   rows by under 0.003 mm. Second order pays off only where the path curves: −0.063 mm on the circle,
+   −0.076 mm on the smooth reversal. The recommended kernel is the simpler one.
+3. **Interpolation's sign flips at 500 Hz.** Better than a plain hold on **16 of 51 rows** — exactly
+   the 250 Hz column — and worse on all 34 at 500 and 1000 Hz. Best −0.246 mm, worst +0.595 mm.
+4. **`adaptive` and `extrapQuad` are the same algorithm in practice**, because the gate never closes
    when it matters (§6).
+
+The sign flip in (3) is the most useful thing this study found, because it says *why* the branch is
+misconceived rather than merely unprofitable. Bracketed interpolation is not a worse idea than a
+hold; it is a worse idea than a hold **at the cadences worth running at**. At 250 Hz a hold is
+crippled by its own dispatch grid and interpolation profits from that; raise the target to where the
+dispatch grid is no longer the bottleneck, and the bracketed stream's inability to emit becomes the
+bottleneck instead. The host can pick 250 Hz for free. Firmware cannot pick anything the host cannot.
 
 ## 10. Steady motion versus a stall
 
@@ -408,33 +454,51 @@ only the independently measured mean hold latency at 1000 Hz (`2.921 ms`) and th
 | best possible improvement at 1100 mm/s | 2.66 mm | difference of the two |
 | measured improvement at 1100 mm/s | 2.36 mm | §9, `extrapQuad` |
 
-**INFERENCE.** The measured 2.36 mm is 89 % of the 2.66 mm ceiling. Bounded quadratic extrapolation is
+**INFERENCE.** The measured 2.36 mm is 89 % of the 2.66 mm ceiling. Bounded causal extrapolation is
 already close to optimal for this architecture, and the remaining 0.30 mm is the prediction error
 itself. That is the strongest possible statement in favour of the branch, and it is worth 2.4 mm of
-cursor error at 1100 mm/s **in straight motion, which §6 shows is bought back at reversals.**
+cursor error at 1100 mm/s — **in straight motion.** At a hard reversal the same predictor converts
+that lag into a comparable overshoot (§6: 2.750 mm added against 2.921 mm of lag removed), so the win
+is a property of smooth paths, not of the method.
 
 ## 12. R8 — compute, memory, scheduling on the AT32F415
 
-**INFERENCE (arithmetic on established facts).** The bound is not compute.
+**FACT — answered by a sibling worker, quoted rather than re-derived.**
+`XPD-RES-2026-12-06-p22-resample-feasibility` counted the instructions for these exact kernels and
+priced them against `1 ms = 72 000 cycles`:
 
-- A bounded quadratic extrapolation is about 40 single-precision multiply/adds across both axes
-  including the gating tests. A Cortex-M4F at 72 MHz with the hardware FPU runs that in roughly
-  **150 cycles ≈ 2.1 µs**, dominated by load/store rather than arithmetic.
-- At 1000 reports/s that is **0.21 % of the CPU**. Even an unbounded Catmull-Rom (~300 cycles,
-  4.2 µs) is under half a percent.
-- State: three previous reports × 8 B + one 12 B staged record ≈ **36 B**. The rings are 100 deep ×
-  13 B stride, already allocated.
-- The synthesis has to run where the sender runs — `sub_8009F8C`, which today returns early when both
-  rings are empty (P4 §1). Removing that early-return and staging a synthesised record is a change in
-  **USB interrupt context at 1 kHz**, and 2 µs of an interrupt with a 1 ms budget is comfortable.
+| scheme | instr | cycles/report | at 1000/s | % of core |
+| --- | ---: | ---: | ---: | ---: |
+| lerp, constant `dt` | 28 | 38 | 38 000 | 0.053 % |
+| 2-point extrapolation | 42 | 44 | 44 000 | 0.061 % |
+| extrapolation, smoothed | 56 | 58 | 58 000 | 0.081 % |
+| Catmull–Rom cubic | 73 | 87 | 87 000 | 0.121 % |
+| *today's report path, for scale* | 642 | 642 | 135 462 | 0.188 % |
 
-**FACT — R8 passes and it does not matter.** Compute was never the constraint; the wire frame, the
-information rate and the entailed latency are. This is worth stating plainly because "could the MCU
-afford it" is the question that makes the branch look viable, and it is the only question it passes
-comfortably.
+Assembled ISR-resident with the ring bypassed, a resampler costs **148 cycles per 1 ms frame = 0.21 %
+of the core**; through the ring, 393 cycles = 0.55 %; thread-driven with a cubic, 602 cycles = 0.84 %.
+RAM ≈ 72 B, flash 250–900 B against 70 904 B contiguous free. Even at three cycles per instruction on
+a 2-wait-state flash no scheme exceeds **0.31 %** of the core. **R8 passes by two orders of
+magnitude** (FACT, P22 §0 and §2.6).
 
-Note also that a synthesiser needs the drop-oldest discipline P4 §6.1 recommended, or the 100-deep
-ring fills at 1000/s and never drains — the drain and the fill would be exactly equal.
+**FACT — one correction that matters for anyone writing the code.** The M4F's FPU is **present and
+never enabled**: no `SCB->CPACR` write exists in the image, and there is not one VFP mnemonic across
+16 912 decoded lines. So every cost above is **integer**, and that is not a penalty — `UDIV` at 2–12
+cycles beats `VDIV` at 14 on this core, so the `VCVT` traffic a float version needs would make it
+*slower*. Do not plan an FPU-based kernel. (P22 §1.)
+
+**INFERENCE — the binding constraint is placement, not capacity.** P22 §3 lands the same way the
+emitter model here does: the emission path already runs in the USB interrupt and already dequeues one
+record per callback, so a resampler built in that callback is free of every scheduling question. A
+resampler on its own 1 kHz timer has to reconcile two independent millisecond clocks of different
+parentage and can lose a frame per slip, silently. It also means the drop-oldest discipline P4 §6.1
+recommended has to survive: a synthesiser fed at 1000/s into a ring drained at 1000/s has zero
+headroom, and the ring is 100 deep.
+
+**FACT — R8 passes and it does not decide anything.** Compute was never the constraint. P22 answers
+*can the MCU afford it* — it can, comfortably. This dossier answers *should anyone write it*, which is
+§13. Reaching the wrong conclusion from the right feasibility study is the expensive mistake available
+here, so both are stated side by side.
 
 ## 13. R9 — the host already does this
 
@@ -467,19 +531,19 @@ recommendation is "implement the predictor in your reader", not "carry a firmwar
 
 | ID | item | verdict | decisive number |
 | --- | --- | --- | --- |
-| R1 | Linear interpolation | **Rejected** | worse than stock on all 51 cursor-error rows (+0.008…+0.143 mm); 81.8 % of grid instants undeliverable at a 1000 Hz target |
-| R2 | Cubic / Catmull-Rom / Hermite | **Rejected** | same as R1; more lookahead, no gain. `hermite` is the best bracketed recovery across stalls (1.509 mm) and still cannot be delivered in time |
-| R3 | Bounded extrapolation, last 2–3 samples | **Best in class** | −0.10…−2.36 mm vs stock; the 3 mm bound is load-bearing above ~1000 mm/s (2.750 → 3.534 mm overshoot without it) |
+| R1 | Linear interpolation | **Rejected, with a caveat worth recording** | better than stock on exactly the 16 rows at a 250 Hz target (−0.246 mm best) and worse on all 34 at 500/1000 Hz (+0.595 mm worst); 81.8 % of grid instants undeliverable at a 1000 Hz target |
+| R2 | Cubic / Catmull-Rom / Hermite | **Rejected** | same sign flip as R1 and never better than linear. `hermite` is the best bracketed recovery across stalls (1.509 mm) and still cannot be delivered in time |
+| R3 | Bounded extrapolation, last 2–3 samples | **Best in class, and still not worth building** | 48/51 rows strictly better than stock, −0.105…−2.506 mm; first and second order within 0.077 mm of each other, so ship the simpler kernel; 3 mm bound load-bearing above ~1000 mm/s (2.750 → 3.534 mm overshoot without it). See §13 for why the host keeps this one |
 | R4 | Adaptive prediction, gated on direction change | **Rejected as specified** | the gate reads turn cosine **1.000** at every turning sample and −1.000 one slot later; it is structurally blind where it matters |
-| R5 | Hybrid interpolate-then-extrapolate | **Rejected** | it inherits the bracketed family's delivery ceiling (182.0/s at a 1000 Hz target) and its +0.139 mm penalty; identical to `linear` on every row |
+| R5 | Hybrid interpolate-then-extrapolate | **Rejected** | it inherits the bracketed family's delivery ceiling (182.0/s at a 1000 Hz target) and its sign flip; identical to `linear` on every row, so it buys nothing over the simpler member of its own family |
 | R6 | Missing-slot compensation for window C | **Rejected** | 8.54 mm of pen travel is absent at the median stall run; the coordinate advances 1.01 periods in 3.00, so the chord reconstructs the sequence and not the path |
-| R7 | 250 / 500 / 1000 Hz | **Answered** | bracketed ceiling is the 212 Hz information rate; causal ceiling is 1000 Hz = one report per frame |
-| R8 | Feasibility on AT32F415 | **Passes, and it is irrelevant** | ~2.1 µs per report, 0.21 % CPU, ~36 B RAM |
+| R7 | 250 / 500 / 1000 Hz | **Answered** | 250 Hz is the bracketed family's only winning setting and its practical ceiling; 1000 Hz is the causal family's ceiling because it is exactly one report per USB frame |
+| R8 | Feasibility on AT32F415 | **Passes, and it is irrelevant** | 28–87 cycles per report, 0.21–0.84 % of the core, ~72 B RAM (P22). The FPU is never enabled, so the kernel is integer — which is cheaper here anyway |
 | R9 | Comparison against OTD-side resampling | **Decisive** | the host already runs `HoverBridgeResampler` at 1000 Hz on the same reports; the firmware has no informational advantage |
 
 ## 15. Not determined
 
-- Whether a *better* predictor exists than bounded quadratic. Only first and second order, with one
+- Whether a *better* predictor exists than bounded extrapolation. Only first and second order, with one
   gate and one distance bound, were tested. A Kalman filter or a learned model might beat
   `v × 0.5 ms`; nothing here says it cannot.
 - Whether converting lag into overshoot is subjectively better or worse for aiming. This instrument
@@ -489,6 +553,10 @@ recommendation is "implement the predictor in your reader", not "carry a firmwar
   1000 Hz is recorded; its algorithm is **NOT MEASURED** here, and R9's conclusion rests on the
   information-theoretic argument (same input, same possible outputs), not on reading its source.
 - Whether any of this transfers to a raw-HID consumer in practice. No such consumer was instrumented.
+- **The model computes in floating point; the firmware cannot.** P22 established that the M4F's FPU is
+  present and never enabled, so any real kernel is integer. The quantisation that adds is one wire
+  count — 0.005 mm — which is a fifth of the smallest error reported here (0.015 mm) and far below
+  every head line number, but it is not zero and it is not in these tables.
 - Absolute latency. Every latency here is a difference of two timestamps on the same clock; P3 §1
   established that the capture cannot resolve sub-millisecond absolute timing.
 - Whether the stall trigger is avoidable at all. That is P3's open question and this dossier does not

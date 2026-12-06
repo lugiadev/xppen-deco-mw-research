@@ -3,22 +3,26 @@ id: XPD-RES-2026-12-06-p20-stall-gating-part-01
 kind: research
 title: "Stall inventory: every hole event in all four P1 captures"
 scope: [report-rate, report-loss, offline-analysis]
-lifecycle: draft
+lifecycle: active
 reviewed: 2026-12-06
 date: 2026-12-06
 baseline: "2cec8fe"
 evidence:
-  - "offline: .scratch/gen.ts over artifacts/captures/p1-20261206T020502Z-usbpcap-win{A,B,C,D}.pcap (same enumeration as scripts/stalls/run.ts section 2)"
+  - "offline: scripts/stalls/run.ts --inventory over artifacts/captures/p1-20261206T020502Z-usbpcap-win{A,B,C,D}.pcap"
 ---
 
 # Stall inventory
 
-Every hole in every window, in capture order. `k` is the interval across the hole in nominal periods, `missing` is `k - 1` (the slots that never carried a report). `before` is the last delivered report before the hole, `after` the first one after it, and `step` is the straight-line distance between them in tablet counts (200 counts/mm).
+Every hole in every window, in capture order. `k` is the interval across the hole in nominal periods,
+`missing` is `k - 1` (the slots that never carried a report). `before` is the last delivered report
+before the hole, `after` the first one after it, and `step` is the straight-line distance between them
+in tablet counts (200 counts/mm). `onset ms` is relative to the first report of the capture; `capture
+t ms` is the raw pcap timestamp.
 
 Regenerate with:
 
 ```
-bun run scripts/stalls/run.ts artifacts/captures/p1-20261206T020502Z-usbpcap-win{A,B,C,D}.pcap
+bun run scripts/stalls/run.ts --inventory artifacts/captures/p1-20261206T020502Z-usbpcap-win{A,B,C,D}.pcap
 ```
 
 ## Window A — 2 holes, 14 missing slots
@@ -277,4 +281,5 @@ bun run scripts/stalls/run.ts artifacts/captures/p1-20261206T020502Z-usbpcap-win
 
 ## What this does not grant
 
-A table of observations. It grants nothing: no device write, no artifact intake, no hardware mod, no release. Every row is `offline` evidence from the four captures named above and nothing else.
+A table of observations. It grants nothing: no device write, no artifact intake, no hardware mod, no
+release. Every row is `offline` evidence from the four captures named above and nothing else.
