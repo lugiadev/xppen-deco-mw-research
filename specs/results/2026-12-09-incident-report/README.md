@@ -259,3 +259,53 @@ and none will be sent without a separate decision.
 | `xppen-tools.exe` recovery mode | impossible — no such command; needs a live interface anyway |
 | Published XP-Pen recovery | unverified — none found for this model |
 | Disabling `wespelam` | impossible — it is Microsoft's ELAM driver, not a tablet filter |
+
+## ADDENDUM 2 — the eight-key test tells us about prerequisites, not the path
+
+Owner held all eight express keys during reconnect. No `28BD:FFF1`.
+
+### What the binary says about the pin
+
+`sub_80024C0(GPIOA, 0xF)` → `sub_8000A08` is:
+
+```
+08000a08  ldr r0, [r0, #8]   ; GPIOx_IDR, read directly
+08000a0a  ands r0, r1        ; r1 = 1 << 15
+08000a0c  it ne
+08000a0e  movne r0, #1
+08000a10  bx lr
+```
+
+**The bootloader reads the input data register directly. There is no matrix scan and no column
+drive.** For PA15 to read low, something must pull it low electrically at that instant. A key on a
+scanned matrix cannot do that, because the scan lives in the application. The bootloader does
+reference GPIOA and the CRM/APB2 clock enable within its own region, so it does configure the port —
+but "configured" is not "actively driven low by a key".
+
+### The prerequisite that was almost certainly not met
+
+**Deco MW is battery-powered. Unplugging USB may never have reset the AT32F415.** If the MCU kept
+running from battery, then:
+
+- every replug we asked for exercised the USB hub, not the MCU;
+- the key-hold happened while the MCU was in its fault loop, long past the boot decision;
+- the PnP `1010`/`1011` events record hub state, not MCU state, and were the wrong evidence.
+
+The boot decision at `0x08002A32` runs **once per MCU reset**. If no reset occurred, PA15 was never
+sampled, and the eight-key test tested nothing.
+
+### The materially different test
+
+Not "reconnect USB". **A genuine power-cycle of the MCU:**
+
+1. Power the tablet **off** completely with its physical power button (hold until the LEDs stop).
+2. Wait several seconds with it still unplugged.
+3. Press and hold an express key.
+4. **Power on / plug in while holding**, keep holding ~3 s.
+
+Only this re-runs `0x08002A32` with a key held. If the pin is wired direct-to-ground through an
+express key, this is the one sequence that can work.
+
+If it still does not, the PA15 route is **electrically dead on this board revision** — the key is
+not on that pin — and the remaining routes are the Artery ROM bootloader via `BOOT0`, SWD, or the
+vendor.
