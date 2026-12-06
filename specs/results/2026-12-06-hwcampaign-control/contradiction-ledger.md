@@ -1824,3 +1824,59 @@ condition and relaxes out of it in ~14 ms.
 
 **This is the negative that saved the sprint.** A patch had been designed, simulated and queued on a premise
 that turned out to be false.
+
+## CL-108 — BUILD-BLOCKING: the code cave at `0x0800AB08` is not free flash · **open, binary invalidated**
+
+Independent verification found that the `counters` build's code caves were placed in flash that **already has
+an owner**. This is precisely the failure the owner's §4 warned against: *"Do not trust unused-looking flash or
+RAM regions without establishing ownership."* The caves were chosen by looking for `0xFF` bytes. That is not
+ownership — it is the absence of a writing hand.
+
+**Verified directly from the stock image:**
+
+```
+scatter table @ 0x0800A810, 16-byte entries
+  entry 0: src=0x0800A830  dst=0x20000000  len=0x488  (1160)  fn=0x08003E0C  (LZ decompressor)
+  entry 1: src=0x0800AB08  dst=0x20000488  len=0x4238 (16952) fn=0x0800A4C0  (plain word copy)
+```
+
+**The source of scatter entry 1 is exactly our cave address.** Every boot, `sub_8003DE8` copies **16,952 bytes
+from `0x0800AB08` into RAM `0x20000488`** — the stack region, which ends at the initial `SP` of `0x200046C0`.
+
+So the current `counters` binary does two things it should not:
+
+1. **It corrupts the boot-time initialisation of the stack region** — 88 bytes of ARM code are copied into
+   `0x20000488..` where `0xFF` was expected. That region is the bottom of the stack; it is *probably* never
+   touched, and "probably" is exactly what this project does not accept.
+2. **It relocates itself into RAM at every boot**, occupying stack space with executable bytes.
+
+**The binary is invalidated.** It must be rebuilt with caves in genuinely unowned flash and re-verified.
+
+## CL-109 — My own verification tool was vacuous · **resolved, and the lesson is mine**
+
+The independent audit found three defects in `scripts/verify/capstone_verify.py`:
+
+1. **The literal parser reads `0x38]` and throws**, so **zero literal checks ever ran** — yet the tool printed
+   `ok` and reported `VERIFICATION PASSED`. The three literal addresses I quoted as verified were never checked.
+2. It counted the three literal-pool words as **6 instructions**.
+3. `check(tgt < APP_LO or tgt > APP_HI or True, …)` **can never fail**.
+
+**This is the second time in one session that my verifier silently skipped a check and reported success.** The
+first was the split-instruction bug, which I fixed. This one I did not catch, because I trusted my own output.
+
+**The standing rule this creates:** a verifier's own coverage must be demonstrated, not assumed. A check that
+cannot fail is not a check. Every assertion needs a negative test proving it fires.
+
+## CL-110 — "The single sender call" is wrong · **resolved**
+
+The build's documentation and my own ledger say `sub_8006934` has **one** call site. The audit found **five**:
+
+```
+0x0800692E   0x0800699E   0x08006A54   0x0800996A   0x0800998E
+```
+
+Only `0x08006A54` is inside `sub_80069A8`. The other four push 10-byte messages from a non-overlapping slot.
+
+**Consequence for the telemetry:** `seq` counts frames through **one** of five message paths, not all message
+traffic. A reader modelling `Δseq` as "all reports" would be wrong. The ratio is still valid — it counts parsed
+frames on the pen path — but the description was false and is corrected here.

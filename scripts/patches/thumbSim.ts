@@ -15,6 +15,8 @@ export interface RegFile {
 	pc: number;
 	lr: number;
 	sp: number;
+	/** APSR condition flags. Only `CMP` writes them here; only a conditional branch reads them. */
+	flags: { n: boolean; z: boolean; c: boolean; v: boolean };
 }
 
 export interface Step {
@@ -38,6 +40,43 @@ export interface RunResult {
 
 const u16 = (b: Uint8Array, o: number): number => b[o]! | (b[o + 1]! << 8);
 const s16 = (v: number): number => (v & 0x8000 ? v - 0x10000 : v);
+const s8 = (v: number): number => (v & 0x80 ? v - 0x100 : v);
+
+/** The 14 condition codes a 16-bit conditional branch can carry; 14 and 15 are UDF and SVC. */
+const COND_NAME = ["EQ", "NE", "CS", "CC", "MI", "PL", "VS", "VC", "HI", "LS", "GE", "LT", "GT", "LE"];
+
+function conditionHolds(cond: number, f: RegFile["flags"]): boolean {
+	switch (cond) {
+		case 0:
+			return f.z; // EQ
+		case 1:
+			return !f.z; // NE
+		case 2:
+			return f.c; // CS/HS
+		case 3:
+			return !f.c; // CC/LO
+		case 4:
+			return f.n; // MI
+		case 5:
+			return !f.n; // PL
+		case 6:
+			return f.v; // VS
+		case 7:
+			return !f.v; // VC
+		case 8:
+			return f.c && !f.z; // HI
+		case 9:
+			return !f.c || f.z; // LS
+		case 10:
+			return f.n === f.v; // GE
+		case 11:
+			return f.n !== f.v; // LT
+		case 12:
+			return !f.z && f.n === f.v; // GT
+		default:
+			return f.z || f.n !== f.v; // LE
+	}
+}
 
 const fail = (address: number, hw1: number, hw2?: number): never => {
 	const tail = hw2 === undefined ? "" : ` ${hw2.toString(16)}`;
@@ -81,7 +120,14 @@ function branchOffset(hw1: number, hw2: number): number {
 }
 
 export function newRegs(overrides: Partial<RegFile> = {}): RegFile {
-	const regs: RegFile = { r: new Array<number>(13).fill(0), pc: 0, lr: 0, sp: 0x20007f00, ...overrides };
+	const regs: RegFile = {
+		r: new Array<number>(13).fill(0),
+		pc: 0,
+		lr: 0,
+		sp: 0x20007f00,
+		flags: { n: false, z: false, c: false, v: false },
+		...overrides,
+	};
 	return regs;
 }
 
@@ -235,6 +281,15 @@ export function runCave(image: Uint8Array, origin: number, limit: number, regs: 
 			pc += 2;
 			continue;
 		}
+		if ((hw1 & 0xf800) === 0x7800) {
+			const imm5 = (hw1 >> 6) & 0x1f;
+			const rn = (hw1 >> 3) & 7;
+			const rt = hw1 & 7;
+			set(rt, byte((get(rn) + imm5) >>> 0));
+			trace.push({ address: pc, text: `LDRB R${rt},[R${rn},#${imm5}]` });
+			pc += 2;
+			continue;
+		}
 		if ((hw1 & 0xf800) === 0x3000) {
 			const rd = (hw1 >> 8) & 7;
 			set(rd, get(rd) + (hw1 & 0xff));
@@ -281,6 +336,38 @@ export function runCave(image: Uint8Array, origin: number, limit: number, regs: 
 		if (hw1 === 0x4770) {
 			trace.push({ address: pc, text: "BX LR" });
 			return halt(pc, regs.lr, "return");
+		}
+		if ((hw1 & 0xf800) === 0x2800) {
+			const rn = (hw1 >> 8) & 7;
+			const imm = hw1 & 0xff;
+			const a = get(rn);
+			const diff = (a - imm) >>> 0;
+			regs.flags = { n: (diff & 0x80000000) !== 0, z: diff === 0, c: a >= imm, v: false };
+			trace.push({ address: pc, text: `CMP R${rn},#${imm}` });
+			pc += 2;
+			continue;
+		}
+		if ((hw1 & 0xf800) === 0xe000) {
+			const imm = hw1 & 0x7ff;
+			const d = (imm & 0x400 ? imm - 0x800 : imm) * 2;
+			const target = (pc + 4 + d) >>> 0;
+			trace.push({ address: pc, text: `B 0x${target.toString(16)}` });
+			if (target < origin || target >= limit) return halt(pc, target, "branch-out");
+			pc = target;
+			continue;
+		}
+		if ((hw1 & 0xf000) === 0xd000 && ((hw1 >> 8) & 0xf) < 0xe) {
+			const cond = (hw1 >> 8) & 0xf;
+			const target = (pc + 4 + s8(hw1 & 0xff) * 2) >>> 0;
+			const taken = conditionHolds(cond, regs.flags);
+			trace.push({ address: pc, text: `B${COND_NAME[cond]} 0x${target.toString(16)}${taken ? "" : " (not taken)"}` });
+			if (!taken) {
+				pc += 2;
+				continue;
+			}
+			if (target < origin || target >= limit) return halt(pc, target, "branch-out");
+			pc = target;
+			continue;
 		}
 		fail(pc, hw1);
 	}

@@ -10,6 +10,8 @@ import * as T from "./thumb";
 import {
 	b,
 	bW,
+	bcond,
+	COND,
 	bicImm,
 	bl,
 	blx,
@@ -82,6 +84,10 @@ const VECTORS: { addr: number; bytes: number[]; what: string }[] = [
 	{ addr: 0x08004804, bytes: strhImm(1, 0, 2), what: "STRH R1,[R0,#2]" },
 	{ addr: 0x08004844, bytes: ldrImm(0, 0, 0x5e8), what: "LDR.W R0,[R0,#0x5E8]" },
 	{ addr: 0x08004f36, bytes: ldrhImm(2, 0, 0xc), what: "LDRH R2,[R0,#0xC]" },
+	{ addr: 0x0800991c, bytes: bcond(0x0800991c, 0x0800992a, COND.mi), what: "BMI loc_800992A" },
+	{ addr: 0x0800992c, bytes: bcond(0x0800992c, 0x080099dc, COND.cc), what: "BCC locret_80099DC" },
+	{ addr: 0x0800994a, bytes: bcond(0x0800994a, 0x080099dc, COND.cc), what: "BCC locret_80099DC (handshake)" },
+	{ addr: 0x080099a4, bytes: bcond(0x080099a4, 0x080099d8, COND.ne), what: "BNE loc_80099D8" },
 ];
 
 describe("encoders against the stock image", () => {
@@ -112,6 +118,20 @@ describe("modified immediates", () => {
 
 	test("nop is 0xBF00 (spec-derived; no occurrence in the application image)", () => {
 		expect(bytesToHex(T.nop())).toBe("00 bf");
+	});
+});
+describe("conditional branches", () => {
+	test("a forward BNE matches the stock image at 0x080099A4", () => {
+		expect(bytesToHex(bcond(0x080099a4, 0x080099d8, COND.ne))).toBe("18 d1");
+	});
+
+	test("the short form refuses a target it cannot reach", () => {
+		expect(() => bcond(0x080099a4, 0x0800ab60, COND.ne)).toThrow();
+	});
+
+	test("condition codes 14 and 15 are UDF and SVC, not branches", () => {
+		expect(() => bcond(0x080099a4, 0x080099d8, 14)).toThrow();
+		expect(() => bcond(0x080099a4, 0x080099d8, 15)).toThrow();
 	});
 });
 

@@ -1,0 +1,373 @@
+{
+  "schema": "xpd/build-manifest/1",
+  "patch": {
+    "id": "headervalidate",
+    "title": "headervalidate — Build E: the 58-case table consulted at gate A, so a dead header is discarded before ten bytes are spent",
+    "description": "One free-flash cave plus a branch from the parse site. `LDRB R0,[R5] ; CMP R0,#0xA0` at 0x080099A0 becomes a B.W to a 42-byte cave that reproduces both instructions, tests byte0 against the live header set (0x80, 0xA0, and the 32 table codes in 0xC0..0xF9) and either falls through to gate B at 0x080099D8 or takes stock's own discard at 0x08009920. The 0xA0 arm, the handshake path and every accepted frame are unchanged; no buffer, no state, no descriptor and no packet length is touched.",
+    "ops": [
+      {
+        "addr": "0x080099a0",
+        "bytes": "01 f0 de b8",
+        "note": "LDRB R0,[R5] ; CMP R0,#0xA0 -> B.W cave: validate byte0 against the live set before gate B"
+      },
+      {
+        "addr": "0x0800ab60",
+        "bytes": "28 78 a0 28 0b d0 c0 28 06 d3 00 f0 0e 02 06 2a 09 d3 08 2a 05 d1 06 e0 80 28 02 d1 03 e0 fe f7 12 bf fe f7 cd be fe f7 27 bf",
+        "note": "header cave: reproduce the 0xA0 test, validate the live set, branch to 0x080099D8, 0x080099A6 or 0x08009920"
+      }
+    ]
+  },
+  "input": {
+    "path": "artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin",
+    "sha256": "f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850",
+    "size": 131072,
+    "crc16ccitt": "0xd425"
+  },
+  "output": {
+    "path": "artifacts/builds/headervalidate-90ac48058131.bin",
+    "sha256": "90ac48058131c63a73929b2a8506c2fe0cde36fc518cf991095ee59a8325bece",
+    "size": 131072,
+    "crc16ccitt": "0xcbdf",
+    "byteIdenticalToStock": false
+  },
+  "byteDiff": [
+    {
+      "address": "0x080099a0",
+      "offset": 39328,
+      "before": "28",
+      "after": "01"
+    },
+    {
+      "address": "0x080099a1",
+      "offset": 39329,
+      "before": "78",
+      "after": "f0"
+    },
+    {
+      "address": "0x080099a2",
+      "offset": 39330,
+      "before": "a0",
+      "after": "de"
+    },
+    {
+      "address": "0x080099a3",
+      "offset": 39331,
+      "before": "28",
+      "after": "b8"
+    },
+    {
+      "address": "0x0800ab60",
+      "offset": 43872,
+      "before": "ff",
+      "after": "28"
+    },
+    {
+      "address": "0x0800ab61",
+      "offset": 43873,
+      "before": "ff",
+      "after": "78"
+    },
+    {
+      "address": "0x0800ab62",
+      "offset": 43874,
+      "before": "ff",
+      "after": "a0"
+    },
+    {
+      "address": "0x0800ab63",
+      "offset": 43875,
+      "before": "ff",
+      "after": "28"
+    },
+    {
+      "address": "0x0800ab64",
+      "offset": 43876,
+      "before": "ff",
+      "after": "0b"
+    },
+    {
+      "address": "0x0800ab65",
+      "offset": 43877,
+      "before": "ff",
+      "after": "d0"
+    },
+    {
+      "address": "0x0800ab66",
+      "offset": 43878,
+      "before": "ff",
+      "after": "c0"
+    },
+    {
+      "address": "0x0800ab67",
+      "offset": 43879,
+      "before": "ff",
+      "after": "28"
+    },
+    {
+      "address": "0x0800ab68",
+      "offset": 43880,
+      "before": "ff",
+      "after": "06"
+    },
+    {
+      "address": "0x0800ab69",
+      "offset": 43881,
+      "before": "ff",
+      "after": "d3"
+    },
+    {
+      "address": "0x0800ab6a",
+      "offset": 43882,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800ab6b",
+      "offset": 43883,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800ab6c",
+      "offset": 43884,
+      "before": "ff",
+      "after": "0e"
+    },
+    {
+      "address": "0x0800ab6d",
+      "offset": 43885,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800ab6e",
+      "offset": 43886,
+      "before": "ff",
+      "after": "06"
+    },
+    {
+      "address": "0x0800ab6f",
+      "offset": 43887,
+      "before": "ff",
+      "after": "2a"
+    },
+    {
+      "address": "0x0800ab70",
+      "offset": 43888,
+      "before": "ff",
+      "after": "09"
+    },
+    {
+      "address": "0x0800ab71",
+      "offset": 43889,
+      "before": "ff",
+      "after": "d3"
+    },
+    {
+      "address": "0x0800ab72",
+      "offset": 43890,
+      "before": "ff",
+      "after": "08"
+    },
+    {
+      "address": "0x0800ab73",
+      "offset": 43891,
+      "before": "ff",
+      "after": "2a"
+    },
+    {
+      "address": "0x0800ab74",
+      "offset": 43892,
+      "before": "ff",
+      "after": "05"
+    },
+    {
+      "address": "0x0800ab75",
+      "offset": 43893,
+      "before": "ff",
+      "after": "d1"
+    },
+    {
+      "address": "0x0800ab76",
+      "offset": 43894,
+      "before": "ff",
+      "after": "06"
+    },
+    {
+      "address": "0x0800ab77",
+      "offset": 43895,
+      "before": "ff",
+      "after": "e0"
+    },
+    {
+      "address": "0x0800ab78",
+      "offset": 43896,
+      "before": "ff",
+      "after": "80"
+    },
+    {
+      "address": "0x0800ab79",
+      "offset": 43897,
+      "before": "ff",
+      "after": "28"
+    },
+    {
+      "address": "0x0800ab7a",
+      "offset": 43898,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800ab7b",
+      "offset": 43899,
+      "before": "ff",
+      "after": "d1"
+    },
+    {
+      "address": "0x0800ab7c",
+      "offset": 43900,
+      "before": "ff",
+      "after": "03"
+    },
+    {
+      "address": "0x0800ab7d",
+      "offset": 43901,
+      "before": "ff",
+      "after": "e0"
+    },
+    {
+      "address": "0x0800ab7e",
+      "offset": 43902,
+      "before": "ff",
+      "after": "fe"
+    },
+    {
+      "address": "0x0800ab7f",
+      "offset": 43903,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800ab80",
+      "offset": 43904,
+      "before": "ff",
+      "after": "12"
+    },
+    {
+      "address": "0x0800ab81",
+      "offset": 43905,
+      "before": "ff",
+      "after": "bf"
+    },
+    {
+      "address": "0x0800ab82",
+      "offset": 43906,
+      "before": "ff",
+      "after": "fe"
+    },
+    {
+      "address": "0x0800ab83",
+      "offset": 43907,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800ab84",
+      "offset": 43908,
+      "before": "ff",
+      "after": "cd"
+    },
+    {
+      "address": "0x0800ab85",
+      "offset": 43909,
+      "before": "ff",
+      "after": "be"
+    },
+    {
+      "address": "0x0800ab86",
+      "offset": 43910,
+      "before": "ff",
+      "after": "fe"
+    },
+    {
+      "address": "0x0800ab87",
+      "offset": 43911,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800ab88",
+      "offset": 43912,
+      "before": "ff",
+      "after": "27"
+    },
+    {
+      "address": "0x0800ab89",
+      "offset": 43913,
+      "before": "ff",
+      "after": "bf"
+    }
+  ],
+  "verification": {
+    "ok": true,
+    "checks": [
+      {
+        "name": "size",
+        "ok": true,
+        "detail": "131072 bytes (expected 131072)"
+      },
+      {
+        "name": "vector-table",
+        "ok": true,
+        "detail": "SP=0x200046c0 reset=0x08003985 (stock values)"
+      },
+      {
+        "name": "bootloader-identical",
+        "ok": true,
+        "detail": "0x08000000..0x08003420 identical"
+      },
+      {
+        "name": "settings-identical",
+        "ok": true,
+        "detail": "0x0801c000..0x0801c7ff identical"
+      },
+      {
+        "name": "changed-bytes-accounted",
+        "ok": true,
+        "detail": "46 changed byte(s), all declared by patch headervalidate"
+      },
+      {
+        "name": "writable-region",
+        "ok": true,
+        "detail": "all writes inside 0x08003800..0x0800ab07 or a declared cave"
+      },
+      {
+        "name": "stock-identity",
+        "ok": true,
+        "detail": "stock sha256 f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850, crc16/ccitt-false 0xd425"
+      }
+    ],
+    "vector": {
+      "sp": "0x200046c0",
+      "reset": "0x08003985"
+    },
+    "unaccounted": []
+  },
+  "build": {
+    "timestamp": "2026-12-06T10:24:48.025Z",
+    "tool": "scripts/build/build.ts",
+    "runtime": {
+      "bun": "1.4.0",
+      "platform": "win32",
+      "arch": "x64"
+    },
+    "sources": {
+      "thumb.ts": "4371c3a91416093f73183ecc6f6b435e7550a1e97e8235ae2bc8a8d0f3bd7e41",
+      "asm.ts": "b953e9674039c5c32545e656650c116c469dd79add5b92f908ef6885f675eb9b",
+      "patch.ts": "01516ee01423cc1b0055afe87659efa17212462932409cc72eb21f0f1f648b95",
+      "verify.ts": "0ff9f2b87549809b1396f58d69e2b3d5f5155c40092b4ca218e83b82734c6fc8",
+      "build.ts": "5fa8d72abb2218e385e51f8f74044ae83e242842a8d6b7311a76dd3d7903c033",
+      "patches.ts": "4a0163bb1271d4db77571bb367f81c6c236f8a5fdeef7b2c79db2b832ec10fcb"
+    }
+  }
+}

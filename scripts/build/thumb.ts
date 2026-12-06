@@ -162,3 +162,35 @@ export function bl(at: number, target: number): Bytes {
 
 export const bx = (rm: number): Bytes => hw(0x4700 | (reg(rm, "Rm") << 3));
 export const blx = (rm: number): Bytes => hw(0x4780 | (reg(rm, "Rm") << 3));
+
+/** The 14 condition codes a 16-bit conditional branch can carry; 14 and 15 are UDF and SVC. */
+export const COND = {
+	eq: 0,
+	ne: 1,
+	cs: 2,
+	cc: 3,
+	mi: 4,
+	pl: 5,
+	vs: 6,
+	vc: 7,
+	hi: 8,
+	ls: 9,
+	ge: 10,
+	lt: 11,
+	gt: 12,
+	le: 13,
+} as const;
+
+/**
+ * `BEQ`..`BLS` in the 16-bit form: reach ±256 bytes from `at + 4`. A code cave that branches back
+ * into the application needs a wide conditional; the alternative is a conditional to a local
+ * trampoline that holds the B.W, and this encoder is that trampoline's two-byte half.
+ */
+export function bcond(at: number, target: number, cond: number): Bytes {
+	if (!Number.isInteger(cond) || cond < 0 || cond > 13) {
+		throw new Error(`condition code not encodable in a 16-bit branch: ${cond}`);
+	}
+	const d = branchDelta(at, target);
+	if (d < -256 || d > 254) throw new Error(`conditional branch out of range: 0x${target.toString(16)}`);
+	return hw(0xd000 | (cond << 8) | ((d >> 1) & 0xff));
+}
