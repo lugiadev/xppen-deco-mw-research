@@ -14,6 +14,7 @@
 //
 // The rollback therefore has three states, and this module refuses to blur them.
 
+import { createHash } from "node:crypto";
 import { crc16 } from "./protocol";
 import type { DeployPlan } from "./deployment";
 import { APP_BASE, FLASH_SIZE, STORE_BASE } from "./flash";
@@ -37,7 +38,10 @@ export interface RollbackInput {
 	stock: Uint8Array;
 	/** The store page as read before the forward flash, or null when it was never captured. */
 	storeSnapshot: Uint8Array | null;
-	/** sha256 hex of `stock`, checked against STOCK_SHA256 by the caller or here. */
+	/**
+	 * Optional caller-supplied sha256. It can only ADD a check: the bytes are hashed here
+	 * unconditionally, so omitting this never skips verification.
+	 */
 	stockSha256?: string;
 }
 
@@ -52,6 +56,17 @@ export function planRollback(input: RollbackInput): RollbackPlan {
 
 	if (stock.length !== FLASH_SIZE) {
 		throw new Error(`stock image is ${stock.length} bytes; this device's flash is ${FLASH_SIZE}`);
+	}
+
+	// Hash the bytes that will actually be written, always. An earlier version trusted a
+	// caller-supplied hash and skipped verification entirely when none was given, which is
+	// the exact "looks like stock" failure this function exists to prevent: rolling back to
+	// a near-identical image silently changes the device's identity.
+	const actual = createHash("sha256").update(stock).digest("hex");
+	if (actual !== STOCK_SHA256) {
+		throw new Error(
+			`refusing to roll back: the supplied image hashes to ${actual}, the archived stock image is ${STOCK_SHA256}`,
+		);
 	}
 	if (input.stockSha256 && input.stockSha256.toLowerCase() !== STOCK_SHA256) {
 		throw new Error(
@@ -74,7 +89,25 @@ export function planRollback(input: RollbackInput): RollbackPlan {
 	} else if (storeSnapshot.length !== 0x800) {
 		throw new Error(`store snapshot is ${storeSnapshot.length} bytes; the store page is 0x800`);
 	} else {
-		fidelity = "byte-exact";
+		// "byte-exact" is a claim about what can be put back, so it is earned: the snapshot
+		// must parse, and every slot that holds data the device would read must have been
+		// reconstructed. A snapshot that parses to nothing is not a restore, it is an erase
+		// with extra steps.
+		const records = recordsFromStore(storeSnapshot);
+		const occupied = occupiedSlots(storeSnapshot);
+		if (records.length === 0) {
+			fidelity = "image-only";
+			cannotRestore.push(
+				"the store snapshot holds no restorable id-1 record, so replaying it would not restore the store",
+			);
+		} else if (records.length < occupied) {
+			fidelity = "image-only";
+			cannotRestore.push(
+				`the store snapshot holds ${occupied} occupied slot(s) but only ${records.length} can be replayed`,
+			);
+		} else {
+			fidelity = "byte-exact";
+		}
 	}
 
 	return {
@@ -107,6 +140,16 @@ export function recordsFromStore(snapshot: Uint8Array): { id: number; data: Uint
 		out.push({ id, data: snapshot.slice(at + 2, at + 2 + len), slot });
 	}
 	return out;
+}
+
+/** Slots whose length byte says they hold something, whether or not it is replayable. */
+export function occupiedSlots(snapshot: Uint8Array): number {
+	let n = 0;
+	for (let slot = 0; slot < 32; slot++) {
+		const len = snapshot[slot * 32 + 0x1d]!;
+		if (len > 0 && len <= 28) n++;
+	}
+	return n;
 }
 
 /** A fingerprint of the store, for the before/after comparison in the deployment log. */

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Louise Tablet Control — renderer states</title>
+  <link rel="stylesheet" href="app.css">
+  <style>
+    :root {
+      --bg: #0a0b0d;
+      --surface: #111317;
+      --raised: #16181d;
+      --line: #232730;
+      --text: #e8eaed;
+      --muted: #9aa0a8;
+      --dim: #818994;
+      --accent: #8ec5ff;
+      --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body.review {
+      margin: 0;
+      padding: 36px 40px 56px;
+      color: var(--text);
+      background: var(--bg);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      padding-bottom: 18px;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--line);
+    }
+    .eyebrow {
+      margin: 0 0 6px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+    .page-head h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 650;
+      line-height: 1.1;
+      letter-spacing: -.025em;
+    }
+    .page-note {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+    .page-note span { color: var(--dim); }
+    .group { margin-top: 34px; }
+    .group:first-of-type { margin-top: 0; }
+    .group-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 8px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid #1b1e25;
+    }
+    .group-head h2 {
+      margin: 0;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .group-head span { color: var(--dim); font-family: var(--mono); font-size: 9px; }
+    .state-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 420px);
+      gap: 34px 28px;
+      align-items: start;
+    }
+    .state-card { width: 420px; }
+    .card-head {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-height: 20px;
+      padding: 0 2px 7px;
+    }
+    .card-index {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: .04em;
+    }
+    .card-head h3 {
+      flex: 1;
+      margin: 0;
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 550;
+      letter-spacing: .005em;
+    }
+    .card-note {
+      color: var(--dim);
+      font-family: var(--mono);
+      font-size: 8.5px;
+      letter-spacing: .02em;
+      text-align: right;
+    }
+    .state-frame {
+      width: 420px;
+      height: 560px;
+      background: var(--bg);
+    }
+    .card-caption {
+      min-height: 28px;
+      margin: 8px 2px 0;
+      color: var(--dim);
+      font-size: 9.5px;
+      line-height: 1.4;
+    }
+    @media (max-width: 1399px) {
+      body.review { padding: 26px 24px 44px; }
+      .state-grid { grid-template-columns: repeat(2, 420px); gap: 28px 20px; }
+    }
+    @media (max-width: 930px) {
+      body.review { padding: 22px 18px 36px; }
+      .page-head { align-items: flex-start; flex-direction: column; gap: 10px; }
+      .page-note { white-space: normal; }
+      .state-grid { grid-template-columns: 420px; }
+    }
+  </style>
+</head>
+<body class="review">
+  <main>
+    <header class="page-head">
+      <div>
+        <p class="eyebrow">Louise Tablet Control</p>
+        <h1>Renderer states</h1>
+      </div>
+      <p class="page-note">Static AppState fixtures · 420 × 560 · <span>no host</span></p>
+    </header>
+
+    <section class="group" aria-labelledby="required-title">
+      <div class="group-head"><h2 id="required-title">Required screens</h2><span>01–06</span></div>
+      <div class="state-grid" id="required-states"></div>
+    </section>
+
+    <section class="group" aria-labelledby="extra-title">
+      <div class="group-head"><h2 id="extra-title">Confirmation vocabulary</h2><span>supplemental</span></div>
+      <div class="state-grid" id="extra-states"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      const base = () => ({
+        link: "runtime",
+        compat: "compatible",
+        device: {
+          path: "\\\\?\\hid#vid_28bd&pid_0936",
+          vendorId: 0x28bd,
+          productId: 0x0936,
+          product: "Deco MW",
+          manufacturer: "XP-PEN"
+        },
+        bootloaderPid: 0,
+        firmware: "rc-e8443d821d31",
+        requested: null,
+        confirmed: null,
+        observed: null,
+        lastError: null,
+        busy: false,
+        prefs: { lastMode: 3, showAdvanced: false, windowBounds: null }
+      });
+      const absent = () => ({
+        ...base(), link: "absent", compat: "unknown", device: null, firmware: null, prefs: { ...base().prefs, lastMode: 0 }
+      });
+      const bootloader = () => ({
+        ...base(), link: "bootloader", compat: "unknown",
+        device: { ...base().device, productId: 0xfff1, path: "\\\\?\\hid#vid_28bd&pid_fff1" },
+        bootloaderPid: 0xfff1, firmware: null
+      });
+      const stock = () => ({ ...base(), compat: "stock-firmware", firmware: "stock-1.02" });
+      const waiting = () => ({
+        ...base(), requested: { mode: 3 }, observed: { atMs: 847320, count: 7, hz: null }
+      });
+      const busy = () => ({
+        ...base(), requested: { mode: 2 }, busy: true
+      });
+      const conflict = () => ({
+        ...base(), requested: { mode: 3 },
+        confirmed: { mode: 2, hz: 500, windowMs: 1200 },
+        observed: { atMs: 848400, count: 120, hz: 500 }
+      });
+      const noTraffic = () => ({
+        ...base(), requested: { mode: 7 }, observed: { atMs: 849100, count: 0, hz: null }
+      });
+      const confirmed = () => ({
+        ...base(), requested: { mode: 3 },
+        confirmed: { mode: 3, hz: 1000, windowMs: 1200 },
+        observed: { atMs: 850900, count: 1200, hz: 1000 }
+      });
+
+      const required = [
+        { n: "01", name: "Absent", note: "no link", state: absent(),
+          caption: "No device. Reconnect is the only action; measurement controls stay visible but locked." },
+        { n: "02", name: "Bootloader present", note: "28BD:FFF1", state: bootloader(),
+          caption: "Recovery enumeration. No flashing, erase, or recovery action is offered by this app." },
+        { n: "03", name: "Stock firmware", note: "no 0xB9", state: stock(),
+          caption: "Runtime enumeration without the vendor command. Cadence and extrapolation are disabled." },
+        { n: "04", name: "Compatible", note: "requested", state: waiting(),
+          caption: "A mode has been requested and reports are arriving, but no stable estimate exists yet." },
+        { n: "05", name: "Busy", note: "in flight", state: busy(),
+          caption: "A mode change is in flight. The selector remains visible and disables in place." },
+        { n: "06", name: "Conflict", note: "mismatch", state: conflict(),
+          caption: "The measured mode disagrees with the request. Both values are shown; nothing is green." }
+      ];
+      const extra = [
+        { n: "07", name: "No traffic", note: "not success", state: noTraffic(),
+          caption: "A request was sent while the pen is idle. Zero reports means no evidence, never success." },
+        { n: "08", name: "Rate confirmed", note: "measured", state: confirmed(),
+          caption: "The measured rate agrees with the request. Only this compatible state turns green." }
+      ];
+
+      function card(entry) {
+        const article = document.createElement("article");
+        article.className = "state-card";
+        const head = document.createElement("div");
+        head.className = "card-head";
+        const index = document.createElement("span");
+        index.className = "card-index";
+        index.textContent = entry.n;
+        const title = document.createElement("h3");
+        title.textContent = entry.name;
+        const note = document.createElement("span");
+        note.className = "card-note";
+        note.textContent = entry.note.toUpperCase();
+        head.append(index, title, note);
+        const frame = document.createElement("div");
+        frame.className = "state-frame";
+        const root = document.createElement("div");
+        frame.append(root);
+        const caption = document.createElement("p");
+        caption.className = "card-caption";
+        caption.textContent = entry.caption;
+        article.append(head, frame, caption);
+        window.LouiseRenderer.render(root, entry.state);
+        return article;
+      }
+
+      const requiredRoot = document.getElementById("required-states");
+      const extraRoot = document.getElementById("extra-states");
+      required.forEach((entry) => requiredRoot.append(card(entry)));
+      extra.forEach((entry) => extraRoot.append(card(entry)));
+    })();
+  </script>
+</body>
+</html>

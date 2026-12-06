@@ -2105,3 +2105,43 @@ OUT ring depth (the `0x20000224` initialiser is absent; depth guessed at 4) · w
 the word · the GPIO read twice at `0x080029F8`/`0x08002A2E` (which signal, which polarity) · whether early
 application re-arms the latch · erase and program timing · whether the bootloader answers after a full erase ·
 any byte-exact read-back · the vendor tool's real frame sequence.
+
+## CL-117 — UDIV is stock firmware code. My "largest unverified risk" was not a risk.
+
+The RC dossier named `UDIV` as its largest unverified risk:
+
+> "The stock image contains **zero divides** and no `__aeabi_idiv`; `rc_extrap` adds an instruction
+> class that has never executed on this silicon."
+
+**That premise was false.** Two `UDIV` instructions sit in the stock image:
+
+```
+0x08000c9c   b3 fb f2 f2   udiv r2, r3, r2
+0x0800478e   b1 fb f0 f0   udiv r0, r1, r0
+```
+
+### Why the original scan found zero
+
+The scan was a **linear** disassembly of the whole image. The image interleaves code with literal
+pools, so a linear Thumb sweep desynchronises and never reaches these instructions as instructions.
+A zero from a linear sweep is evidence about the sweep, not about the image. **This is the same defect
+class as CL-108** (own verifier was vacuous): a check that cannot fail is not a check.
+
+### Corrected position
+
+- `rc_extrap` contains **2** divides; stock contains at least **2** `UDIV` and **0** `__aeabi_idiv`
+  calls in the linear listing, so the hardware path is exercised by the vendor's own code.
+- `UDIV` is therefore **not** an untested instruction class on this silicon. The risk is retired, not
+  mitigated — it was never real.
+- The corrected residual risk is narrower and honest: the *specific operand ranges* `rc_extrap` feeds
+  `UDIV` are unexercised, which is an arithmetic question already covered by the bounded-extrapolation
+  argument, not a silicon question.
+
+Every other statement in the RC's cave holds: nothing was flashed, and every behavioural figure is a
+model over captured data.
+
+### The audit rule this earns, again
+
+**A disassembly-derived "zero" must name its traversal.** Linear sweep, recursive descent from the
+vector table, or a specific address range — because linear and recursive disagree on any image with
+interleaved data, and the version that silently misses code is the one that reports confidence.

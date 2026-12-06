@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { APP_BASE, FLASH_SIZE, STORE_BASE } from "./flash";
-import { planRollback, recordsFromStore, storeFingerprint, describeRollback, STOCK_SHA256 } from "./rollback";
+import { planRollback, recordsFromStore, storeFingerprint, describeRollback, occupiedSlots, STOCK_SHA256 } from "./rollback";
 
 const STOCK = new Uint8Array(readFileSync("artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin"));
 
@@ -20,16 +20,41 @@ describe("planRollback", () => {
 		expect(plan.image.length).toBeLessThan(FLASH_SIZE);
 	});
 
-	test("a store snapshot makes it byte-exact; its absence is named, not glossed", () => {
-		const exact = planRollback({ stock: STOCK, storeSnapshot: STOCK.slice(0x1c000, 0x1c800) });
-		expect(exact.fidelity).toBe("byte-exact");
-		expect(exact.cannotRestore).toEqual([]);
-		expect(describeRollback(exact)).not.toContain("never captured");
+	test("even a complete store snapshot is image-only: most slots are not replayable", () => {
+		// The archived store holds far more occupied slots than it holds id-1 records, so
+		// replaying those records cannot reproduce it. An earlier version of this test
+		// asserted byte-exact on the mere presence of a correctly sized snapshot; that was
+		// wrong, and this is the measurement that says so.
+		const store = STOCK.slice(0x1c000, 0x1c800);
+		expect(occupiedSlots(store)).toBeGreaterThan(recordsFromStore(store).length);
 
-		const partial = planRollback({ stock: STOCK, storeSnapshot: null });
-		expect(partial.fidelity).toBe("image-only");
-		expect(partial.cannotRestore.length).toBe(1);
-		expect(describeRollback(partial)).toContain("never captured");
+		const plan = planRollback({ stock: STOCK, storeSnapshot: store });
+		expect(plan.fidelity).toBe("image-only");
+		expect(plan.cannotRestore.length).toBe(1);
+		expect(plan.cannotRestore[0]).toContain("occupied slot(s)");
+		expect(describeRollback(plan)).not.toContain("byte-exact");
+
+		const none = planRollback({ stock: STOCK, storeSnapshot: null });
+		expect(none.fidelity).toBe("image-only");
+		expect(describeRollback(none)).toContain("never captured");
+	});
+
+	test("a snapshot that parses to nothing is an erase, not a restore", () => {
+		const blank = new Uint8Array(0x800).fill(0xff);
+		const plan = planRollback({ stock: STOCK, storeSnapshot: blank });
+		expect(plan.fidelity).toBe("image-only");
+		expect(plan.cannotRestore[0]).toContain("no restorable id-1 record");
+	});
+
+	test("the bytes are hashed unconditionally, not on the caller's word", () => {
+		// No caller hash supplied, and the bytes are wrong: still refused.
+		const tampered = STOCK.slice();
+		// inside the application region, well clear of the header
+		tampered[0x10000] ^= 0x01;
+		expect(() => planRollback({ stock: tampered, storeSnapshot: null })).toThrow(/hashes to/);
+		// A concatenation that merely looks like stock is refused too.
+		const wrong = new Uint8Array(STOCK.length);
+		expect(() => planRollback({ stock: wrong, storeSnapshot: null })).toThrow(/refusing to roll back/);
 	});
 
 	test("refuses an image that is not the archived stock", () => {
