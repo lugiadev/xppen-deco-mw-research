@@ -36,12 +36,14 @@
 import { bl, bW } from "../../build/thumb";
 import type { ByteOp, Patch } from "../../build/patch";
 import { headervalidate } from "../headervalidate";
-import { EMIT_BYTES, EMIT_ORIGIN, EXTRAP_BYTES, EXTRAP_ORIGIN, SOF_BYTES, SOF_ORIGIN } from "./rcBytes";
+import { EMIT_BYTES, EMIT_ORIGIN, EXTRAP_BYTES, EXTRAP_ORIGIN, SELECTOR_BYTES, SELECTOR_ORIGIN, SOF_BYTES, SOF_ORIGIN } from "./rcBytes";
 
 /** IRQ67 vector body: `ldr r0,=0x20000628` then `b.w sub_80052A4`. The branch is the hook. */
 export const HOOK_SOF = 0x080050ea;
 /** `sub_8009F8C`: `BL sub_8006B40`, the one-report-per-frame gate. */
 export const HOOK_EMIT = 0x08009fa0;
+/** `sub_800A29C`: `SUB.W R0,R1,#0xB0`, the vendor-command switch head. 0xB9 is outside its 9 cases. */
+export const HOOK_SELECTOR = 0x0800a2e0;
 
 /** State block. Bits 0..2 of +0x00 select; +0x01, +0x18 and +0x1A belong to the resampler. */
 export const SELECTOR = 0x200046e0;
@@ -72,6 +74,16 @@ const ops: ByteOp[] = [
 		addr: HOOK_EMIT,
 		bytes: bl(HOOK_EMIT, EMIT_ORIGIN),
 		note: "sub_8009F8C: BL sub_8006B40 becomes BL rc_emit, the only call site of the gate in the image",
+	},
+	{
+		addr: SELECTOR_ORIGIN,
+		bytes: SELECTOR_BYTES,
+		note: "selector cave: vendor OUT command 0xB9 writes bits 0..2 of the mode byte at 0x200046E0, else continues the stock 0xB0..0xB8 switch",
+	},
+	{
+		addr: HOOK_SELECTOR,
+		bytes: bW(HOOK_SELECTOR, SELECTOR_ORIGIN),
+		note: "vendor switch head: SUB.W R0,R1,#0xB0 becomes B.W selector cave, which claims 0xB9 and otherwise replays the stock subtraction",
 	},
 	...headervalidate.ops,
 ];

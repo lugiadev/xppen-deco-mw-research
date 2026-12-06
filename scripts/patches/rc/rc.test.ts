@@ -20,7 +20,9 @@ import {
 } from "./fwModel";
 import { rc } from "./rc";
 import { validatePatch, WRITABLE, SCATTER_DATA } from "../../build/patch";
-import { EMIT_BYTES, EMIT_ORIGIN, EXTRAP_BYTES, EXTRAP_ORIGIN, SOF_BYTES, SOF_ORIGIN } from "./rcBytes";
+import { bW } from "../../build/thumb";
+import { HOOK_SELECTOR, SELECTOR, REPORT_BUFFER } from "./rc";
+import { EMIT_BYTES, EMIT_ORIGIN, EXTRAP_BYTES, EXTRAP_ORIGIN, SELECTOR_BYTES, SELECTOR_ORIGIN, SOF_BYTES, SOF_ORIGIN } from "./rcBytes";
 import { SOF_BYTES as EMITTER_SOF } from "../emitter/emitterBytes";
 
 const report = (x: number, y: number, type = 0xa1): Uint8Array => {
@@ -244,5 +246,65 @@ describe("the patch", () => {
 		for (let i = 1; i < spans.length; i++) expect(spans[i]![0]).toBeGreaterThanOrEqual(spans[i - 1]![1]);
 		expect(Array.from(SOF_BYTES)).toEqual(Array.from(EMITTER_SOF));
 		expect(HORIZON_TICKS).toBe(5);
+	});
+});
+
+describe("runtime mode selection — vendor OUT 0xB9", () => {
+	// The hook replaces `SUB.W R0,R1,#0xB0` at the vendor switch head with a branch to a cave
+	// assembled from selector.s at 0x0800FD00 by Keystone 0.9.2, disassembled back by Capstone.
+	test("the hook is a branch to the selector cave, not to anywhere else", () => {
+		const op = rc.ops.find((o) => o.addr === HOOK_SELECTOR);
+		expect(op).toBeDefined();
+		expect(op!.bytes.length).toBe(4);
+		// B.W encoded by thumb.ts, same encoder every other branch in the image uses
+		expect(op!.bytes).toEqual(bW(HOOK_SELECTOR, SELECTOR_ORIGIN));
+	});
+
+	test("0xB9 is outside the stock 0xB0..0xB8 switch, so it was unused", () => {
+		// stock: SUBS R0,R1,#0xB0 ; CMP R0,#8 ; BHI default. 0xB9-0xB0 = 9 > 8 -> default arm.
+		expect(0xb9 - 0xb0).toBeGreaterThan(8);
+	});
+
+	test("the cave masks to bits 0..2 and stores a byte", () => {
+		const hex = SELECTOR_BYTES.map((b) => b.toString(16).padStart(2, "0")).join("");
+		expect(hex).toContain("02f00702"); // and r2,r2,#7
+		expect(hex).toContain("1a70");     // strb r2,[r3]
+		expect(hex).toContain("b929");     // cmp r1,#0xb9
+	});
+
+	test("every other vendor command still replays the stock subtraction", () => {
+		const hex = SELECTOR_BYTES.map((b) => b.toString(16).padStart(2, "0")).join("");
+		expect(hex).toContain("a1f1b000"); // sub.w r0,r1,#0xb0
+	});
+
+	test("the selector cave sits above the resampler cave and clears the scatter blob", () => {
+		// rc_extrap occupies 0x0800FC00..+232; the selector cave starts above it.
+		expect(SELECTOR_ORIGIN).toBeGreaterThanOrEqual(EXTRAP_ORIGIN + EXTRAP_BYTES.length);
+		expect(SELECTOR_ORIGIN + SELECTOR_BYTES.length).toBeLessThan(0x0801c000);
+		// and above the scatter volume, which is what SCATTER_DATA refuses
+		expect(SCATTER_DATA.some((r) => SELECTOR_ORIGIN >= r.start && SELECTOR_ORIGIN <= r.end)).toBe(false);
+	});
+
+	test("the selector literal points at the mode byte, not the report buffer", () => {
+		// ldr r3,[pc,#0x14] at cave+4 resolves to cave+0x1c
+		const off = 0x1c;
+		const v =
+			SELECTOR_BYTES[off] |
+			(SELECTOR_BYTES[off + 1] << 8) |
+			(SELECTOR_BYTES[off + 2] << 16) |
+			(SELECTOR_BYTES[off + 3] << 24);
+		expect(v).toBe(SELECTOR);
+		expect(v).not.toBe(REPORT_BUFFER);
+	});
+
+	test("the whole patch still validates: validatePatch throws on any defect", () => {
+		expect(() => validatePatch(rc)).not.toThrow();
+		for (const op of rc.ops) {
+			const last = op.addr + op.bytes.length - 1;
+			// no op may land on, or straddle, a byte the boot scatter table owns
+			expect(SCATTER_DATA.some((r) => op.addr <= r.end && last >= r.start)).toBe(false);
+			expect(op.note.length).toBeGreaterThan(0);
+			expect(op.addr % 2).toBe(0);
+		}
 	});
 });

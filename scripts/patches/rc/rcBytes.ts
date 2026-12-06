@@ -73,3 +73,7 @@ export const EXTRAP_BYTES: number[] = [
 	0x1a, 0x46, 0xaa, 0x80, 0x01, 0x20, 0x00, 0xf0, 0x01, 0xb8, 0x00, 0x20,
 	0xbd, 0xe8, 0xf0, 0x83,
 ];
+
+/** `selector.s` — vendor OUT 0xB9 writes the mode byte. Assembled at 0x800fd00. */
+export const SELECTOR_ORIGIN = 0x800fd00;
+export const SELECTOR_BYTES: number[] = [185, 41, 7, 209, 5, 75, 162, 120, 2, 240, 7, 2, 26, 112, 1, 32, 250, 247, 45, 187, 161, 241, 176, 0, 250, 247, 228, 186, 224, 70, 0, 32];
