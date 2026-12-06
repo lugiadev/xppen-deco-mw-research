@@ -30,13 +30,10 @@ const SPENT_WITH_WRITE = `---\nid: XD-97\nlifecycle: spent\ngrants: [device-writ
 const DRAFT_WITH_WRITE = `---\nid: XD-96\nlifecycle: draft\ngrants: [device-write]\n---\n`;
 
 describe("DeviceWriteGrant", () => {
-	test("the repository's grant comes from XD-08 and from nothing else", () => {
-		// This used to assert that no grant existed at all. It does now: the owner authorised one
-		// deployment of one artifact. The assertion that matters is not "nothing is granted" but
-		// "exactly what the owner granted is granted, and nothing more".
-		const grant = DeviceWriteGrant.fromRepository();
-		expect(grant.isGranted).toBe(true);
-		expect(grant.citations).toEqual(["XD-08-performance-rc-deployment"]);
+	test("the closed repository holds no active device-write grant", () => {
+		// XD-08 is superseded and XD-09's single-transaction grant was spent and withdrawn
+		// (grants: []). The closed archive must refuse live device writes by default.
+		expect(() => DeviceWriteGrant.fromRepository()).toThrow(MissingGrantError);
 	});
 
 	test("a spent decision does not grant, even when it lists device-write", () => {

@@ -189,3 +189,10 @@ XP-Pen product documentation, and OpenTabletDriver configuration/runtime inspect
 - **Consequence:** `HidD_GetIndexedString` against `MI_02` is treated as **unsafe to loop**. Any
   future control-transfer work on this interface is bounded to a handful of requests with an
   explicit stop rule.
+
+### Post-incident & closure update (`2026-12-06` / `2026-12-09`)
+
+The pre-incident notes above (`"Firmware preserved"`, `"8–10 minutes"`, `"range CRC returned 0x0000"`) record the P0 state prior to `XD-08` and `XD-09`. Subsequent events superseded those specifics:
+
+- **Bootloader idle window & CRC (`CL-116`, `CL-119`):** Windows PnP transition pairs measured the idle bootloader window at **`~10.75 s`** (`~8m40s` occurred only while continuous `cmd 4` dump traffic held the loop busy). Whole-image `cmd 4` CRC `0x0000` was caused by 16-bit length truncation (`0x20000 -> 0`) in `LDRH.W` at `0x08002E1E`; 1–4 KiB spans verify accurately (`0x3268` stock head, `0xC084` blank).
+- **RC incident and restoration (`643b543` -> `7dcaae3` -> `a03d448`):** An experimental Performance RC (`rc-e8443d821d31`) was flashed (`rc-install-journal.log`), faulted into `HardFault_handler` on USB `IRQ67` (`0x0800F634`), was permanently retired, and stock firmware (`XA-f6e8eb565043`) was restored cleanly from a `28BD:FFF1` DFU window (`XA-2ebae73ecb04`). The tablet remains on stock firmware with no hardware damage.

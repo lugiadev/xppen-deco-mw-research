@@ -4,6 +4,7 @@ kind: decision
 title: "Second and final forward deployment of the Performance RC onto XHW-01, after the erase-reply correction"
 scope: [firmware, device-write, recovery, deployment]
 lifecycle: active
+supersedes: [XD-08]
 reviewed: 2026-12-09
 decided: 2026-12-09
 acceptance:
@@ -11,7 +12,7 @@ acceptance:
   date: 2026-12-09
   quote: "The owner confirms that the tablet is fully functional again after stock restoration."
   instrument: specs/decisions/instruments/accept-xd09-rc-deployment-retry.md
-grants: [device-write]
+grants: []
 evidence:
   - "device: artifacts/captures/restore-stock-journal.log"
   - "device: specs/results/2026-12-06-hwcampaign-control/contradiction-ledger.md (CL-119)"
@@ -45,9 +46,12 @@ transaction therefore:
 **The erase is never repeated.** A second send is not a retry, it is a second destructive operation
 against a device whose state is unknown.
 
-## Cycle state: UNSPENT
+## Cycle state: SPENT — grant withdrawn (`grants: []`)
 
-No device write has been performed under this decision.
+The single authorized transaction ran (`643b543`), the RC faulted on USB `IRQ67` and was retired
+(`7dcaae3`), and stock firmware was restored after a DFU window (`a03d448`). Following the
+`XD-05`/`XD-06`/`XD-07` precedent, `grants` is withdrawn to `[]` so no live `device-write` gate
+remains open in the closed archive.
 
 ## Still not granted
 

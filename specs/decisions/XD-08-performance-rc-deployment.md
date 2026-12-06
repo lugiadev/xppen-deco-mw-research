@@ -3,7 +3,8 @@ id: XD-08
 kind: decision
 title: "One forward deployment of the Performance RC onto XHW-01, with stock restoration available"
 scope: [firmware, device-write, recovery, deployment]
-lifecycle: active
+lifecycle: superseded
+supersededBy: XD-09
 reviewed: 2026-12-09
 decided: 2026-12-09
 acceptance:
@@ -11,7 +12,7 @@ acceptance:
   date: 2026-12-09
   quote: "I acknowledge restoration is image-only (settings are lost, the store cannot be read back), and that no independent recovery path exists — if the app dies, recovery needs BOOT0 behind the case, untested on this unit. Proceed."
   instrument: specs/decisions/instruments/accept-xd08-rc-deployment.md
-grants: [device-write]
+grants: []
 evidence:
   - "static: specs/results/2026-12-09-live-recovery-validation/README.md"
   - "static: specs/results/2026-12-09-rc-mode-selectable/README.md"
@@ -32,21 +33,10 @@ forward transaction, against **exactly one** artifact.
 | Operations | one bootloader entry, `cmd 2` erase, `cmd 3` program, `cmd 4` span verify, `cmd 5` finalize |
 | Restoration | the archived stock image via `scripts/recovery` or `scripts/bootloader/rollback.ts` |
 
-## Cycle state: CLEARED, unspent
+## Cycle state: SPENT and superseded by `XD-09`
 
-All three prerequisites were discharged by the owner on 2026-12-09.
-
-1. **Off-machine stock backup — satisfied.** The owner archived the whole `artifacts/` folder,
-   including `artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin`, as `artifacts.rar` on Google
-   Drive and reported the upload complete. The archive is outside this machine.
-2. **Owner acknowledgement — given, verbatim.** See the updated acceptance instrument. The owner
-   accepted image-only restoration, the loss of the settings store, and the absence of any
-   independent recovery path short of `BOOT0` behind the case.
-3. **First live protocol exchange — sequenced.** A read-only bootloader round trip (`cmd 1` info and
-   `cmd 4` range CRC) lands before any erase, so the first frames the transport ever sends are read
-   commands, not destructive ones.
-
-The grant is **unspent**: no device write had been performed when these were recorded.
+The initial `cmd 2` erase ran (`3398897`), the tablet was restored to stock (`e4bb459`), and `grants`
+was withdrawn (`grants: []`) as `XD-09` took over (`lifecycle: superseded`).
 
 ## What grants expire
 

@@ -10,6 +10,7 @@ Identity is the sha256. A blob lives under `artifacts/blobs/` and is never commi
 | [XA-0f845c07784c](manifests/XA-0f845c07784c-p1-a.md) | XP-Pen Deco MW IT850B P1 XB-01 raw capture (A) | verified | 248753 | `artifacts/captures/p1-20261206T020502Z-usbpcap-winA.pcap` | XHW-01 | unknown |
 | [XA-15ce27320532](manifests/XA-15ce27320532-rc-install-journal.md) | rc-install-journal — transaction journal from XHW-01 | verified | 263 | `artifacts/captures/rc-install-journal.log` | XHW-01 | — |
 | [XA-283746d694ee](manifests/XA-283746d694ee-p1-c.md) | XP-Pen Deco MW IT850B P1 XB-01 raw capture (C) | verified | 214551 | `artifacts/captures/p1-20261206T020502Z-usbpcap-winC.pcap` | XHW-01 | unknown |
+| [XA-2ebae73ecb04](manifests/XA-2ebae73ecb04-emergency-stock-restore.md) | emergency-stock-restore — the journal that brought the tablet back | verified | 119 | `artifacts/captures/emergency-stock-restore.log` | XHW-01 | — |
 | [XA-366727b52228](manifests/XA-366727b52228-deco-mw-app-facts.md) | IT850B application — byte-level static facts (vector map, RTX5 tick, HID descriptor, peripheral literals) | verified | 6963 | `artifacts/captures/deco-mw-app-facts.json` | XHW-01 | UG904_BPH0813B-A(AT32F415)1K (20250725(230227)) |
 | [XA-376a67bc9faf](manifests/XA-376a67bc9faf-deco-mw-usb-hid-descriptors.md) | XP-Pen Deco MW (0x28BD:0x0936) read-only USB and HID descriptor capture | verified | 20126 | absent | XHW-01 | unknown |
 | [XA-3e8862e5299b](manifests/XA-3e8862e5299b-p1-b.md) | XP-Pen Deco MW IT850B P1 XB-01 raw capture (B) | verified | 248459 | `artifacts/captures/p1-20261206T020502Z-usbpcap-winB.pcap` | XHW-01 | unknown |
@@ -29,4 +30,4 @@ Identity is the sha256. A blob lives under `artifacts/blobs/` and is never commi
 | [XA-f6e8eb565043](manifests/XA-f6e8eb565043-deco-mw-main-flash-second.md) | Deco MW main-flash image, independent second read — agrees with XA-e9f12ebab458 on 100% of boot and application bytes | verified | 131072 | `artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin` | XHW-01 | — |
 | [XA-fc4ddc5f0f8d](manifests/XA-fc4ddc5f0f8d-rc-deploy-journal-2.md) | rc-deploy-journal-2 — append-only transaction journal from XHW-01 | verified | 378 | `artifacts/captures/rc-deploy-journal-2.log` | XHW-01 | — |
 
-<!-- digest: 567a66f3075c -->
+<!-- digest: 0a82f43f2975 -->
