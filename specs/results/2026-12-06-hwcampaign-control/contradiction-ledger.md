@@ -2145,3 +2145,47 @@ model over captured data.
 **A disassembly-derived "zero" must name its traversal.** Linear sweep, recursive descent from the
 vector table, or a specific address range — because linear and recursive disagree on any image with
 interleaved data, and the version that silently misses code is the one that reports confidence.
+
+## CL-118 — Live hardware disagrees with the simulator in two places
+
+First contact between the Recovery Fortress and the real IT850B. Two discrepancies, both caught by
+measurement rather than by review.
+
+### The vendor OUT report is 33 bytes, not 64
+
+The live descriptor for `MI_02` reports `usage ff0a:1, in=12, out=33`. A report ID byte plus a
+32-byte payload. The firmware agrees: `sub_800A29C` reads `LDRB R0,[R0] ; CMP R0,#2` — report ID
+**2** — then `[R1]` as the command and `[R2]` as its argument, so the wire frame is `02 B9 <mode>`.
+
+`apps/louise` was built against **65 bytes**, inherited from the bootloader's 64-byte framed
+collection and never checked against a descriptor. `WriteFile` rejects a report whose length does
+not equal the declared output length, so **that build would have failed every mode change on real
+hardware while passing all 165 mock-based tests.** Corrected to 33 in `frame.ts`, and the constant
+now carries the measurement.
+
+The bootloader's framed protocol really is 64 bytes with **no** report ID — the two interfaces are
+different and the confusion came from assuming they matched.
+
+### `0xF2` exists
+
+The RC dossier recorded "**0xF2 absent**, 0xC0 once in 9,677 reports" and concluded no idle frame
+could be synthesised. That was true of the corpus and false of the device.
+
+Ten seconds of read-only capture on an idle tablet produced **2 reports, both `0xF2`, at ~5000 ms
+intervals**: `02 f2 01 64 01 00 00 08 01 40 00 00`. It is a heartbeat, and the capture corpus
+contained none because every capture was taken with the pen active.
+
+**The RC decision stands** — synthesising that heartbeat on our own clock would be inventing a
+device behaviour we cannot reproduce. What changes is the premise: the frame is not absent, it is
+simply only emitted when nothing else is happening.
+
+### The independent-recovery answer
+
+The vendor bootloader is entered by the **running application** (`HidD_GetIndexedString(0xC8)`), so
+it is not independent of it. The boot decision at `0x080029C4` is made from the settings store via
+`sub_80024C0(state, 0xF)` and reaches `sub_8002710` only on the DFU branch; setting that state
+requires either a live application or a programming write.
+
+**Therefore: no software-only independent recovery path exists on this unit.** The only mechanism
+that survives a dead application is the AT32F415 system-memory bootloader, entered by asserting
+`BOOT0` across a reset — a physical pin, behind the case, never exercised on `XHW-01`.

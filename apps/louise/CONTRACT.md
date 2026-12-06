@@ -4,14 +4,20 @@ Two workers build against this. Neither may change it without saying so in their
 
 ## Protocol, verified against `rc-e8443d821d31.bin`
 
-**Set a mode:** send one HID OUT report, 64 bytes, on the vendor interface:
+**Set a mode:** send one HID OUT report, **33 bytes on the wire**, to the `MI_02` collection
+(`usage ff0a:1`, `OutputReportByteLength = 33`):
 
 ```
-[0] = 0x02        report ID
-[1] = 0xB9        vendor command, claimed by the RC
-[2] = mode        0..3 or 5..7; bit 2 = extrapolation OFF
-[3..63] = 0x00
+[0]  = 0x02       report ID — the firmware dispatcher requires exactly 2
+[1]  = 0xB9       vendor command, claimed by the RC
+[2]  = mode       0..3 or 5..7; bit 2 = extrapolation OFF
+[3..32] = 0x00
 ```
+
+**Measured, not assumed.** The descriptor reports `out=33`; `WriteFile` rejects a report whose
+length differs from the declared output length, so a 65-byte write — as an earlier revision of
+this document specified — fails on hardware while passing every mock test. The bootloader's filed
+collection is a different interface at 64 bytes with no report ID; do not confuse the two.
 
 Dispatched by `sub_800A29C` at `0x0800A29C`, which requires `payload[0] == 2`, takes the command
 byte from `payload[1]`, and reaches `0x0800A2E0` (`SUB.W R0,R1,#0xB0`). The RC replaces that with a

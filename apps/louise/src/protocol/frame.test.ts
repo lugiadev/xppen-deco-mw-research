@@ -16,7 +16,7 @@ import {
 } from "./index";
 
 describe("buildModeReport", () => {
-  test("produces a 65-byte report with the report ID, command and payload", () => {
+  test("produces a 33-byte report: report ID 2, command 0xB9, then the mode", () => {
     for (const mode of MODES) {
       const report = buildModeReport(mode);
       expect(report.length).toBe(OUT_REPORT_BYTES);
@@ -25,6 +25,10 @@ describe("buildModeReport", () => {
       expect(report[2]).toBe(mode & MODE_PAYLOAD_MASK);
       expect(OUT_PAYLOAD_BYTES).toBe(report.length - 1);
     }
+    // The measured wire length. A 65-byte report passes every mock test and fails WriteFile,
+    // because the collection declares out=33.
+    expect(OUT_REPORT_BYTES).toBe(33);
+    expect(buildModeReport(3)[0]).toBe(2);
   });
 
   test("trailing bytes are zero for every mode", () => {

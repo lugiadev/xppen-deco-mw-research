@@ -15,10 +15,21 @@
 import { MODE_PAYLOAD_MASK, VENDOR_COMMAND, VENDOR_REPORT_ID, isMode } from "./modes";
 
 /** Report ID byte plus 64 payload bytes, as the contract specifies. */
-export const OUT_REPORT_BYTES = 65;
+/**
+ * Wire length of a vendor OUT report.
+ *
+ * Measured on the connected device: the `MI_02` collection declares
+ * `OutputReportByteLength = 33`, so the wire is a one-byte report ID plus a 32-byte payload.
+ * An earlier revision of this constant said 65 on the assumption that the runtime interface
+ * matched the bootloader's 64-byte framed protocol. It does not: `WriteFile` rejects a report
+ * whose length does not equal the declared output length, so 65 would have failed on hardware
+ * while passing every mock-based test.
+ */
+export const OUT_REPORT_BYTES = 33;
 
 /** Contract payload size (bytes after the report ID). */
-export const OUT_PAYLOAD_BYTES = 64;
+/** Payload after the report ID: the 32 bytes the firmware indexes into (`payload[1]`, `payload[2]`). */
+export const OUT_PAYLOAD_BYTES = 32;
 
 /**
  * 0xB9 must not be able to carry anything but a masked selector. This is the
@@ -50,10 +61,9 @@ export function buildModeReport(mode: number): Uint8Array {
  * invisible to the device — but it is not invisible to Windows, which rejects a
  * 65-byte `WriteFile` with ERROR_INVALID_PARAMETER when the descriptor says 33.
  *
- * So: `buildModeReport` produces the contract frame, and the transport trims it
- * to whatever the open handle reports. Confidence: high that the descriptor is
- * 32 bytes (captured from the host HID stack, not inferred); medium that a
- * stock Windows build will accept 65 — untested against hardware, see report.
+ * The descriptor was read from the live device: `out=33`. `buildModeReport` therefore emits
+ * exactly 33 bytes, and a transport that trims to the open handle's reported length cannot
+ * silently disagree with it.
  */
 export function fitOutputReport(report: Uint8Array, outputReportByteLength: number): Uint8Array {
   if (!Number.isInteger(outputReportByteLength) || outputReportByteLength < 3) {
