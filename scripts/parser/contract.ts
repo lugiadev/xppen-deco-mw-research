@@ -20,7 +20,7 @@
 //   latencyBytes wire bytes the parser must see before it will emit a frame
 
 import type { Frame } from "./geometry.ts";
-import { GATE_A, GATE_B, FRAME_LEN, decode, kindFor, reportKey } from "./geometry.ts";
+import { FRAME_LEN, GATE_A, GATE_B, reportKey } from "./geometry.ts";
 import type { Report } from "./geometry.ts";
 import type { Ring, RingStats } from "./ring.ts";
 
@@ -76,31 +76,6 @@ export interface Parser {
 }
 
 export type { RingStats };
-
-/**
- * Decode the 10 bytes at the front of a ring, if and only if they form a frame this parser is
- * willing to accept. Shared by every variant so the field extraction cannot drift between them.
- */
-export function acceptAt(ring: Ring, at: number, unverified: boolean): Emit {
-	const header = ring.at(0);
-	return { report: decode(header, payloadOf(ring)), at, unverified };
-}
-
-function payloadOf(ring: Ring): Uint8Array {
-	const p = new Uint8Array(9);
-	for (let i = 0; i < 9; i++) p[i] = ring.at(i + 1);
-	return p;
-}
-
-/** Does a live header appear anywhere in the 9 payload positions of the window at the ring front? */
-export function headerInside(ring: Ring, counters: Counters): number {
-	for (let i = 1; i < FRAME_LEN; i++) {
-		counters.compares++;
-		const v = ring.at(i);
-		if (v >= 0x80 && kindFor(v) !== null) return i;
-	}
-	return -1;
-}
 
 export { GATE_A, GATE_B, FRAME_LEN };
 export type { Frame, Report };

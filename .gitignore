@@ -23,3 +23,7 @@ artifacts/stock/mirrors/**
 # Experimental firmware builds: the manifest is the record, the binary is regenerated.
 artifacts/builds/*.bin
 artifacts/builds/.test-*
+
+# Built firmware images are reproducible from a manifest plus the immutable stock image, so the bytes
+# stay out of git and the manifests go in. Reproduce with: bun run scripts/build/build.ts <patch-id>
+artifacts/builds/*.bin

@@ -6,6 +6,7 @@
 // byte-identical and passes the verifier, no patch that changes something is worth believing.
 
 import type { Patch } from "./patch";
+import { diagnosticCounter } from "../patches/diagnosticCounter";
 
 export const PATCHES: Patch[] = [
 	{
@@ -15,6 +16,7 @@ export const PATCHES: Patch[] = [
 			"No operations. Proves the pipeline is deterministic: the output must hash to the stock image, the verifier must report zero changed bytes, and a second run must produce the same bytes.",
 		ops: [],
 	},
+	diagnosticCounter,
 ];
 
 export function getPatch(id: string): Patch {

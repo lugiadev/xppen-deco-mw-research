@@ -1,0 +1,677 @@
+{
+  "schema": "xpd/build-manifest/1",
+  "patch": {
+    "id": "counters",
+    "title": "counters — Build A: 7-bit report sequence plus 9-bit discarded-byte count in report bytes 10-11",
+    "description": "Two 16-bit RAM counters and two free-flash caves. Every parsed panel frame increments the frame counter; every USART2 byte increments the byte counter. At the single sender call the difference is packed pair79 into report bytes 10 and 11, which stock writes as zero. Descriptor, endpoint size and packet length are unchanged.",
+    "ops": [
+      {
+        "addr": "0x08006a54",
+        "bytes": "04 f0 58 f8",
+        "note": "BL sub_8006934 -> BL cave: publish counters before the sender sees the buffer"
+      },
+      {
+        "addr": "0x080098a2",
+        "bytes": "01 f0 53 b9",
+        "note": "B.W sub_800990C -> B.W cave: count every USART2 byte before the parser runs"
+      },
+      {
+        "addr": "0x0800ab08",
+        "bytes": "df f8 38 20 13 88 df f8 38 20 b2 f8 00 c0 0c f1 01 0c a2 f8 00 c0 0c f1 00 02 d2 00 62 44 62 44 9b 1a 0c f0 7f 0c 1a 0a 02 f0 01 02 d2 01 4c ea 02 0c 84 f8 0a c0 e3 72 fb f7 f8 be f2 7f 00 20 f0 7f 00 20",
+        "note": "builder cave: increment frames, compute waste, pack pair79, store buffer[10..11]"
+      },
+      {
+        "addr": "0x0800ab4c",
+        "bytes": "df f8 0c 20 13 88 03 f1 01 03 13 80 fe f7 d8 be f2 7f 00 20",
+        "note": "receive cave: increment the USART2 byte counter, then tail-call the parser"
+      }
+    ]
+  },
+  "input": {
+    "path": "artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin",
+    "sha256": "f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850",
+    "size": 131072,
+    "crc16ccitt": "0xd425"
+  },
+  "output": {
+    "path": "artifacts/builds/counters-96c774d410b9.bin",
+    "sha256": "96c774d410b9d74956ca6bab43b9334f42b0a337dce16e78d51e6a5e1a987a73",
+    "size": 131072,
+    "crc16ccitt": "0x7dde",
+    "byteIdenticalToStock": false
+  },
+  "byteDiff": [
+    {
+      "address": "0x08006a54",
+      "offset": 27220,
+      "before": "ff",
+      "after": "04"
+    },
+    {
+      "address": "0x08006a55",
+      "offset": 27221,
+      "before": "f7",
+      "after": "f0"
+    },
+    {
+      "address": "0x08006a56",
+      "offset": 27222,
+      "before": "6e",
+      "after": "58"
+    },
+    {
+      "address": "0x08006a57",
+      "offset": 27223,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x080098a2",
+      "offset": 39074,
+      "before": "00",
+      "after": "01"
+    },
+    {
+      "address": "0x080098a4",
+      "offset": 39076,
+      "before": "33",
+      "after": "53"
+    },
+    {
+      "address": "0x080098a5",
+      "offset": 39077,
+      "before": "b8",
+      "after": "b9"
+    },
+    {
+      "address": "0x0800ab08",
+      "offset": 43784,
+      "before": "ff",
+      "after": "df"
+    },
+    {
+      "address": "0x0800ab09",
+      "offset": 43785,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800ab0a",
+      "offset": 43786,
+      "before": "ff",
+      "after": "38"
+    },
+    {
+      "address": "0x0800ab0b",
+      "offset": 43787,
+      "before": "ff",
+      "after": "20"
+    },
+    {
+      "address": "0x0800ab0c",
+      "offset": 43788,
+      "before": "ff",
+      "after": "13"
+    },
+    {
+      "address": "0x0800ab0d",
+      "offset": 43789,
+      "before": "ff",
+      "after": "88"
+    },
+    {
+      "address": "0x0800ab0e",
+      "offset": 43790,
+      "before": "ff",
+      "after": "df"
+    },
+    {
+      "address": "0x0800ab0f",
+      "offset": 43791,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800ab10",
+      "offset": 43792,
+      "before": "ff",
+      "after": "38"
+    },
+    {
+      "address": "0x0800ab11",
+      "offset": 43793,
+      "before": "ff",
+      "after": "20"
+    },
+    {
+      "address": "0x0800ab12",
+      "offset": 43794,
+      "before": "ff",
+      "after": "b2"
+    },
+    {
+      "address": "0x0800ab13",
+      "offset": 43795,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800ab14",
+      "offset": 43796,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800ab15",
+      "offset": 43797,
+      "before": "ff",
+      "after": "c0"
+    },
+    {
+      "address": "0x0800ab16",
+      "offset": 43798,
+      "before": "ff",
+      "after": "0c"
+    },
+    {
+      "address": "0x0800ab17",
+      "offset": 43799,
+      "before": "ff",
+      "after": "f1"
+    },
+    {
+      "address": "0x0800ab18",
+      "offset": 43800,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800ab19",
+      "offset": 43801,
+      "before": "ff",
+      "after": "0c"
+    },
+    {
+      "address": "0x0800ab1a",
+      "offset": 43802,
+      "before": "ff",
+      "after": "a2"
+    },
+    {
+      "address": "0x0800ab1b",
+      "offset": 43803,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800ab1c",
+      "offset": 43804,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800ab1d",
+      "offset": 43805,
+      "before": "ff",
+      "after": "c0"
+    },
+    {
+      "address": "0x0800ab1e",
+      "offset": 43806,
+      "before": "ff",
+      "after": "0c"
+    },
+    {
+      "address": "0x0800ab1f",
+      "offset": 43807,
+      "before": "ff",
+      "after": "f1"
+    },
+    {
+      "address": "0x0800ab20",
+      "offset": 43808,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800ab21",
+      "offset": 43809,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800ab22",
+      "offset": 43810,
+      "before": "ff",
+      "after": "d2"
+    },
+    {
+      "address": "0x0800ab23",
+      "offset": 43811,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800ab24",
+      "offset": 43812,
+      "before": "ff",
+      "after": "62"
+    },
+    {
+      "address": "0x0800ab25",
+      "offset": 43813,
+      "before": "ff",
+      "after": "44"
+    },
+    {
+      "address": "0x0800ab26",
+      "offset": 43814,
+      "before": "ff",
+      "after": "62"
+    },
+    {
+      "address": "0x0800ab27",
+      "offset": 43815,
+      "before": "ff",
+      "after": "44"
+    },
+    {
+      "address": "0x0800ab28",
+      "offset": 43816,
+      "before": "ff",
+      "after": "9b"
+    },
+    {
+      "address": "0x0800ab29",
+      "offset": 43817,
+      "before": "ff",
+      "after": "1a"
+    },
+    {
+      "address": "0x0800ab2a",
+      "offset": 43818,
+      "before": "ff",
+      "after": "0c"
+    },
+    {
+      "address": "0x0800ab2b",
+      "offset": 43819,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800ab2c",
+      "offset": 43820,
+      "before": "ff",
+      "after": "7f"
+    },
+    {
+      "address": "0x0800ab2d",
+      "offset": 43821,
+      "before": "ff",
+      "after": "0c"
+    },
+    {
+      "address": "0x0800ab2e",
+      "offset": 43822,
+      "before": "ff",
+      "after": "1a"
+    },
+    {
+      "address": "0x0800ab2f",
+      "offset": 43823,
+      "before": "ff",
+      "after": "0a"
+    },
+    {
+      "address": "0x0800ab30",
+      "offset": 43824,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800ab31",
+      "offset": 43825,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800ab32",
+      "offset": 43826,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800ab33",
+      "offset": 43827,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800ab34",
+      "offset": 43828,
+      "before": "ff",
+      "after": "d2"
+    },
+    {
+      "address": "0x0800ab35",
+      "offset": 43829,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800ab36",
+      "offset": 43830,
+      "before": "ff",
+      "after": "4c"
+    },
+    {
+      "address": "0x0800ab37",
+      "offset": 43831,
+      "before": "ff",
+      "after": "ea"
+    },
+    {
+      "address": "0x0800ab38",
+      "offset": 43832,
+      "before": "ff",
+      "after": "02"
+    },
+    {
+      "address": "0x0800ab39",
+      "offset": 43833,
+      "before": "ff",
+      "after": "0c"
+    },
+    {
+      "address": "0x0800ab3a",
+      "offset": 43834,
+      "before": "ff",
+      "after": "84"
+    },
+    {
+      "address": "0x0800ab3b",
+      "offset": 43835,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800ab3c",
+      "offset": 43836,
+      "before": "ff",
+      "after": "0a"
+    },
+    {
+      "address": "0x0800ab3d",
+      "offset": 43837,
+      "before": "ff",
+      "after": "c0"
+    },
+    {
+      "address": "0x0800ab3e",
+      "offset": 43838,
+      "before": "ff",
+      "after": "e3"
+    },
+    {
+      "address": "0x0800ab3f",
+      "offset": 43839,
+      "before": "ff",
+      "after": "72"
+    },
+    {
+      "address": "0x0800ab40",
+      "offset": 43840,
+      "before": "ff",
+      "after": "fb"
+    },
+    {
+      "address": "0x0800ab41",
+      "offset": 43841,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800ab42",
+      "offset": 43842,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800ab43",
+      "offset": 43843,
+      "before": "ff",
+      "after": "be"
+    },
+    {
+      "address": "0x0800ab44",
+      "offset": 43844,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800ab45",
+      "offset": 43845,
+      "before": "ff",
+      "after": "7f"
+    },
+    {
+      "address": "0x0800ab46",
+      "offset": 43846,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800ab47",
+      "offset": 43847,
+      "before": "ff",
+      "after": "20"
+    },
+    {
+      "address": "0x0800ab48",
+      "offset": 43848,
+      "before": "ff",
+      "after": "f0"
+    },
+    {
+      "address": "0x0800ab49",
+      "offset": 43849,
+      "before": "ff",
+      "after": "7f"
+    },
+    {
+      "address": "0x0800ab4a",
+      "offset": 43850,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800ab4b",
+      "offset": 43851,
+      "before": "ff",
+      "after": "20"
+    },
+    {
+      "address": "0x0800ab4c",
+      "offset": 43852,
+      "before": "ff",
+      "after": "df"
+    },
+    {
+      "address": "0x0800ab4d",
+      "offset": 43853,
+      "before": "ff",
+      "after": "f8"
+    },
+    {
+      "address": "0x0800ab4e",
+      "offset": 43854,
+      "before": "ff",
+      "after": "0c"
+    },
+    {
+      "address": "0x0800ab4f",
+      "offset": 43855,
+      "before": "ff",
+      "after": "20"
+    },
+    {
+      "address": "0x0800ab50",
+      "offset": 43856,
+      "before": "ff",
+      "after": "13"
+    },
+    {
+      "address": "0x0800ab51",
+      "offset": 43857,
+      "before": "ff",
+      "after": "88"
+    },
+    {
+      "address": "0x0800ab52",
+      "offset": 43858,
+      "before": "ff",
+      "after": "03"
+    },
+    {
+      "address": "0x0800ab53",
+      "offset": 43859,
+      "before": "ff",
+      "after": "f1"
+    },
+    {
+      "address": "0x0800ab54",
+      "offset": 43860,
+      "before": "ff",
+      "after": "01"
+    },
+    {
+      "address": "0x0800ab55",
+      "offset": 43861,
+      "before": "ff",
+      "after": "03"
+    },
+    {
+      "address": "0x0800ab56",
+      "offset": 43862,
+      "before": "ff",
+      "after": "13"
+    },
+    {
+      "address": "0x0800ab57",
+      "offset": 43863,
+      "before": "ff",
+      "after": "80"
+    },
+    {
+      "address": "0x0800ab58",
+      "offset": 43864,
+      "before": "ff",
+      "after": "fe"
+    },
+    {
+      "address": "0x0800ab59",
+      "offset": 43865,
+      "before": "ff",
+      "after": "f7"
+    },
+    {
+      "address": "0x0800ab5a",
+      "offset": 43866,
+      "before": "ff",
+      "after": "d8"
+    },
+    {
+      "address": "0x0800ab5b",
+      "offset": 43867,
+      "before": "ff",
+      "after": "be"
+    },
+    {
+      "address": "0x0800ab5c",
+      "offset": 43868,
+      "before": "ff",
+      "after": "f2"
+    },
+    {
+      "address": "0x0800ab5d",
+      "offset": 43869,
+      "before": "ff",
+      "after": "7f"
+    },
+    {
+      "address": "0x0800ab5e",
+      "offset": 43870,
+      "before": "ff",
+      "after": "00"
+    },
+    {
+      "address": "0x0800ab5f",
+      "offset": 43871,
+      "before": "ff",
+      "after": "20"
+    }
+  ],
+  "verification": {
+    "ok": true,
+    "checks": [
+      {
+        "name": "size",
+        "ok": true,
+        "detail": "131072 bytes (expected 131072)"
+      },
+      {
+        "name": "vector-table",
+        "ok": true,
+        "detail": "SP=0x200046c0 reset=0x08003985 (stock values)"
+      },
+      {
+        "name": "bootloader-identical",
+        "ok": true,
+        "detail": "0x08000000..0x08003420 identical"
+      },
+      {
+        "name": "settings-identical",
+        "ok": true,
+        "detail": "0x0801c000..0x0801c7ff identical"
+      },
+      {
+        "name": "changed-bytes-accounted",
+        "ok": true,
+        "detail": "95 changed byte(s), all declared by patch counters"
+      },
+      {
+        "name": "writable-region",
+        "ok": true,
+        "detail": "all writes inside 0x08003800..0x0800ab07 or a declared cave"
+      },
+      {
+        "name": "stock-identity",
+        "ok": true,
+        "detail": "stock sha256 f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850, crc16/ccitt-false 0xd425"
+      }
+    ],
+    "vector": {
+      "sp": "0x200046c0",
+      "reset": "0x08003985"
+    },
+    "unaccounted": []
+  },
+  "build": {
+    "timestamp": "2026-12-06T10:01:07.034Z",
+    "tool": "scripts/build/build.ts",
+    "runtime": {
+      "bun": "1.4.0",
+      "platform": "win32",
+      "arch": "x64"
+    },
+    "sources": {
+      "thumb.ts": "d1b97e664812c5ec306a74d858956061d2138a180b25e02b106c75112640b76d",
+      "asm.ts": "b953e9674039c5c32545e656650c116c469dd79add5b92f908ef6885f675eb9b",
+      "patch.ts": "01516ee01423cc1b0055afe87659efa17212462932409cc72eb21f0f1f648b95",
+      "verify.ts": "0ff9f2b87549809b1396f58d69e2b3d5f5155c40092b4ca218e83b82734c6fc8",
+      "build.ts": "5fa8d72abb2218e385e51f8f74044ae83e242842a8d6b7311a76dd3d7903c033",
+      "patches.ts": "276deeb18034fb0141dca0e7ce98ba86ab4678c9e5974665b00bc2a61f8aa9a5"
+    }
+  }
+}
