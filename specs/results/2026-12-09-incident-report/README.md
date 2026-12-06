@@ -343,3 +343,59 @@ endpoints and returns; it never reaches this routine.
 
 **Conclusion for host-side reset: impossible.** A genuine MCU reset is required, and it must come from
 power removal (`BOOT0`/`NRST` access) or from the battery rail actually dropping.
+
+## ADDENDUM 4 — exhaustive search: no software path survives
+
+Every candidate was tested against one filter: **does it survive USB enumeration failure?** All fail.
+
+| # | Candidate | Survives enum failure? | Verdict |
+|---|---|---|---|
+| 1 | Bluetooth radio (separate RF SoC, `USART3` → `0x08009BC4`) | as a **transport**, yes | **unverified** — no route from the dispatcher to DFU or CPU reset; the UART ISR cannot preempt HardFault |
+| 2 | USB dongle / `PairingTool-1.1.2` | receiver enumerates independently | **unverified** — no evidence of a second step reaching AT32 flash |
+| 3 | XPPen service updater (`UgeeBootLoader.exe`, Artist 22 Pro) | **no** | **impossible** — requires `PID_091D` present; no branch handles `VID_0000&PID_0002` as a flash target |
+| 4 | External button combo | — | **impossible** — no documented hard reset in EN/CN/JP manuals; power path runs through the application |
+| 5 | USB wakeup vector `IRQ42 → 0x080050F4` | exists, bypasses the patched IRQ67 | **impossible** — acks EXINT line 18 and returns; no reset, no loader |
+| 6 | Hidden command / second loader entry / watchdog | — | **none found** — one call site at `0x08002A80`; no firmware-armed watchdog; hardware WDT ruled out because the device never resets |
+
+### The one genuinely new hardware fact
+
+**`IRQ42` → `0x080050F4` is a separate OTG wakeup vector that the RC never patched.** It is a real
+entry point that bypasses the bad load — and it does nothing useful: it writes the EXINT line-18
+pending bit to acknowledge the wakeup and returns. No CPU reset, no loader entry.
+
+The application's NMI handler at `0x080046EE` also returns immediately. **Neither can preempt an
+active HardFault.**
+
+### Why the radio cannot save it
+
+The regulatory exhibits confirm a separate RF SoC in the Deco LW/MW family with IT850B in the
+shared-circuit declaration. The AT32 routes USART3 receive traffic through `0x080098A6` to a
+dispatcher at `0x08009BC4`. That dispatcher has identification, radio-state and message cases —
+**no route to resident DFU or to `0x0800654C`.**
+
+For the radio to recover the device it would have to control the AT32's **reset, power or boot
+hardware**. Nothing in the public exhibits establishes that wiring, and no radio command is known
+that would use it.
+
+### Why no watchdog saved it
+
+Artery supports a hardware-started watchdog configured in user system data, which a 128 KiB main-flash
+dump cannot show. **The observed behaviour rules it out anyway:** the device has not reset once since
+the crash. If a watchdog were armed, it would have.
+
+## Final position
+
+**No non-invasive software recovery path exists.**
+
+Remaining routes, all requiring board access or the vendor:
+
+1. **Technician reset + PA15 DFU** — a confirmed hardware reset (`NRST`) with an express key held
+   exercises the resident branch at `0x08002A32`, which is application-independent and needs no
+   screwdriver *if* the key is wired direct to the pin. This is the cheapest technician action.
+2. **Artery system-memory ISP via `BOOT0`** — independent of the resident loader entirely.
+3. **SWD** — independent of USB enumeration; subject to debug protection.
+4. **Vendor service or replacement.**
+
+The stock image is preserved, hash-verified, and in the owner's hands. Whoever opens the device needs
+exactly one thing from this project: `ic902-main-f6e8eb565043.bin`, 131072 bytes, written at
+`0x08000000`.
