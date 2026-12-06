@@ -75,9 +75,20 @@ interface Traj {
 	id: string;
 	pos: (tMs: number) => { x: number; y: number };
 }
-const line = (v: number): Traj => ({
+/**
+ * A straight line that bounces between two ends 140 mm apart, so a 12 s window at 1100 mm/s
+ * stays on the panel instead of running off it and being clamped (which would measure the clamp).
+ * The legs also give the distance bound something to act on at every turn.
+ */
+const line = (v: number, legMm = 140): Traj => ({
 	id: `line${v}`,
-	pos: (t) => ({ x: 30 + (v * Math.cos(HEADING) * t) / 1000, y: 30 + (v * Math.sin(HEADING) * t) / 1000 }),
+	pos: (t) => {
+		const d = (v / 1000) * t;
+		const k = Math.floor(d / legMm);
+		const u = d - k * legMm;
+		const s = k % 2 === 0 ? u : legMm - u;
+		return { x: 30 + s * Math.cos(HEADING), y: 30 + s * Math.sin(HEADING) };
+	},
 });
 const reversal = (v: number, span = 40): Traj => {
 	const half = (span / v) * 1000;
