@@ -108,3 +108,52 @@ Queued: A6 minimal targeted binary patch review; A7 full functional reconstructi
 
 No device interaction, no firmware write, no flashing, no protection change, no electrical probing, no hardware
 modification. Offline research, simulation and prototype development only.
+
+---
+
+## 6. Clock architecture and frequency scaling branch (2026-12-08)
+
+Owner-directed branch. Investigate clock frequency as an independent performance variable for both the MCU and
+the candidate digitiser controller. **Offline only** — no physical clock or voltage modification, no out-of-spec
+operation.
+
+| ID | Direction |
+|---|---|
+| C1 | Complete AT32F415 clock tree; every independently clocked subsystem; why 72 MHz when the part is rated higher |
+| C2 | HW08xx documented operating frequencies; is scanning cadence clock-derived, divided, externally paced, or physics-bound |
+| C3 | What additional headroom actually buys a redesigned firmware — with arithmetic, and a blunt list of what it does not buy |
+
+### Hypothesis handed to C1, to confirm or refute
+
+The SDK's five supported tiers (48 / 72 / 96 / 120 / 144 MHz) are **exactly the SYSCLK values from which 48 MHz
+USB Full Speed can be derived by a clean divider**:
+
+| Tier | PLL mult from 12 MHz HSE | USB divider needed | Clean? |
+|---:|---:|---:|---|
+| 48 | ×4 | ÷1.0 | yes |
+| 72 | ×6 | ÷1.5 | yes |
+| 96 | ×8 | ÷2.0 | yes |
+| 120 | ×10 | ÷2.5 | yes |
+| 144 | ×12 | ÷3.0 | yes |
+| *150* | *×12.5 — not integer from 12 MHz* | *÷3.125* | **no** |
+
+**So the tier list may be USB-driven rather than performance-driven, and the manufacturer's headline maximum may
+simply be incompatible with USB Full Speed from a 12 MHz crystal.** That would answer "why not 150" without
+invoking power or thermals.
+
+This is a hypothesis, not a finding. C1 must confirm it from the register-level USB clock derivation and, if the
+part is genuinely rated at 150 MHz by a different route (e.g. a different PLL source or a fractional USB
+divider), refute it.
+
+### The rule for this branch
+
+**Frequency scaling must not be assumed to raise physical sampling rate.** The panel paces the samples at
+~211/s; the MCU carries them. Scaling the carrier does not move the source. C3 is required to quantify both
+sides and state plainly where scaling is worth nothing.
+
+### What already bounds this branch
+
+C3's answer is constrained in advance by measured facts: stock compute is **642 cycles = 0.189 %** of a frame;
+the wire is **18 % utilised**; and the USB frame period (1 ms) is set by the host, not the MCU. Any of those
+alone makes core frequency a poor lever. The branch exists to test whether a *substantially redesigned* firmware
+changes that conclusion — not to re-litigate the stock one.
