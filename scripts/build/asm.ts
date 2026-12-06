@@ -1,3 +1,4 @@
+// origin: new — see specs/results/2026-12-08-i1-build-pipeline/README.md
 // A tiny assembler context: fixed origin, literal pool, label fixups.
 //
 // Patches are small and self-contained, so a full assembler is overkill, but two things are

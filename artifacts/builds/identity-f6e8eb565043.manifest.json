@@ -1,0 +1,85 @@
+{
+  "schema": "xpd/build-manifest/1",
+  "patch": {
+    "id": "identity",
+    "title": "zero ops (determinism proof)",
+    "description": "No operations. Proves the pipeline is deterministic: the output must hash to the stock image, the verifier must report zero changed bytes, and a second run must produce the same bytes.",
+    "ops": []
+  },
+  "input": {
+    "path": "artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin",
+    "sha256": "f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850",
+    "size": 131072,
+    "crc16ccitt": "0xd425"
+  },
+  "output": {
+    "path": "artifacts/builds/identity-f6e8eb565043.bin",
+    "sha256": "f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850",
+    "size": 131072,
+    "crc16ccitt": "0xd425",
+    "byteIdenticalToStock": true
+  },
+  "byteDiff": [],
+  "verification": {
+    "ok": true,
+    "checks": [
+      {
+        "name": "size",
+        "ok": true,
+        "detail": "131072 bytes (expected 131072)"
+      },
+      {
+        "name": "vector-table",
+        "ok": true,
+        "detail": "SP=0x200046c0 reset=0x08003985 (stock values)"
+      },
+      {
+        "name": "bootloader-identical",
+        "ok": true,
+        "detail": "0x08000000..0x08003420 identical"
+      },
+      {
+        "name": "settings-identical",
+        "ok": true,
+        "detail": "0x0801c000..0x0801c7ff identical"
+      },
+      {
+        "name": "changed-bytes-accounted",
+        "ok": true,
+        "detail": "0 changed byte(s), all declared by patch identity"
+      },
+      {
+        "name": "writable-region",
+        "ok": true,
+        "detail": "all writes inside 0x08003800..0x0800ab07 or a declared cave"
+      },
+      {
+        "name": "stock-identity",
+        "ok": true,
+        "detail": "stock sha256 f6e8eb5650433c5fb9589d985b1989c0181dbd65c37b0250d865e3aaaaf4c850, crc16/ccitt-false 0xd425"
+      }
+    ],
+    "vector": {
+      "sp": "0x200046c0",
+      "reset": "0x08003985"
+    },
+    "unaccounted": []
+  },
+  "build": {
+    "timestamp": "2026-12-06T09:57:20.849Z",
+    "tool": "scripts/build/build.ts",
+    "runtime": {
+      "bun": "1.4.0",
+      "platform": "win32",
+      "arch": "x64"
+    },
+    "sources": {
+      "thumb.ts": "d1b97e664812c5ec306a74d858956061d2138a180b25e02b106c75112640b76d",
+      "asm.ts": "b953e9674039c5c32545e656650c116c469dd79add5b92f908ef6885f675eb9b",
+      "patch.ts": "01516ee01423cc1b0055afe87659efa17212462932409cc72eb21f0f1f648b95",
+      "verify.ts": "0ff9f2b87549809b1396f58d69e2b3d5f5155c40092b4ca218e83b82734c6fc8",
+      "build.ts": "5fa8d72abb2218e385e51f8f74044ae83e242842a8d6b7311a76dd3d7903c033",
+      "patches.ts": "cd5604f6c6d60869eb73d3cf6083b13a07fdedae4e9759ed7dc6dbe13d6615ca"
+    }
+  }
+}

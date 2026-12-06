@@ -93,41 +93,45 @@ export function charLoss(bytes: Uint8Array, p: number, rng: Rng): Uint8Array {
 
 /**
  * Burst loss with a recovery profile: a byte is lost, and for the next `window` bytes the loss
- * probability is `p` scaled by `decay^k`. This is the *other* way mechanism (b) could produce the
- * measured 14 ms hazard decay, and the dossier tests it explicitly.
+ * probability is `base + burstP * decay^k`. This is the other way mechanism (b) could produce the
+ * measured 14 ms hazard decay — not a channel error, but a channel error *while a state is bad*.
+ * It is expressed here so the dossier can say what the shape requires rather than only what it
+ * excludes.
  */
 export function charLossBursty(
 	bytes: Uint8Array,
-	base: number,
-	burstRate: number,
-	burstP: number,
-	window: number,
-	decay: number,
+	cfg: { base: number; burstRate: number; burstP: number; window: number; decay: number },
 	rng: Rng,
-): { out: Uint8Array; events: number } {
+): { out: Uint8Array; orig: Int32Array; events: number; inBurst: number } {
 	const keep = new Uint8Array(bytes.length);
+	const orig = new Int32Array(bytes.length);
 	let n = 0;
 	let hot = 0;
-	let level = 0;
+	let used = 0;
 	let events = 0;
+	let inBurst = 0;
 	for (let i = 0; i < bytes.length; i++) {
-		let p = base;
+		let p = cfg.base;
 		if (hot > 0) {
-			p = Math.min(1, base + burstP * decay ** level);
+			// The decay is quoted per *slot* (10 bytes), not per byte: the measured hazard is a
+			// function of frames since the last hole, so a per-byte decay would not be comparable.
+			p = Math.min(1, cfg.base + cfg.burstP * cfg.decay ** Math.floor(used / 10));
 			hot--;
-			level++;
-		} else if (rng.bernoulli(burstRate)) {
-			p = Math.min(1, base + burstP);
-			hot = window - 1;
-			level = 1;
+			used++;
+			inBurst++;
+		} else if (rng.bernoulli(cfg.burstRate)) {
+			p = Math.min(1, cfg.base + cfg.burstP);
+			hot = cfg.window - 1;
+			used = 0;
+			events++;
+			inBurst++;
 		}
-		if (rng.bernoulli(p)) {
-			if (p > base) events++;
-			continue;
-		}
-		keep[n++] = bytes[i]!;
+		if (rng.bernoulli(p)) continue;
+		keep[n] = bytes[i]!;
+		orig[n] = i;
+		n++;
 	}
-	return { out: keep.subarray(0, n), events };
+	return { out: keep.subarray(0, n), orig: orig.subarray(0, n), events, inBurst };
 }
 
 /**

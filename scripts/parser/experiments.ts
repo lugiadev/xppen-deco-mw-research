@@ -5,21 +5,21 @@
 
 import type { Frame } from "./geometry.ts";
 import { decode, reportKey, serialise, withFill } from "./geometry.ts";
-import { align, drive, emitKeys, hazard, holes, occupancy, type Run } from "./harness.ts";
-import { Rng, applyDamage, charLoss, charLossBursty } from "./inject.ts";
+import { align, drive, type Run } from "./harness.ts";
+import { Rng, applyDamage } from "./inject.ts";
 import { StockParser } from "./stock.ts";
 import { VARIANTS, make } from "./variants.ts";
 
 export type Fill = 0x00 | 0xff;
 
+/**
+ * The parser set every table is measured over. P0 is the engine set to stock's decisions, not
+ * `StockParser` directly, so that the cost counters are collected by the same code for every row.
+ * `parser.test.ts` proves the two emit identical report sequences on all four windows and on forty
+ * damaged streams, which is what makes the substitution legitimate.
+ */
 export function parsers(): { name: string; make: () => import("./contract.ts").Parser }[] {
-	return [
-		{ name: "P0 stock", make: () => new StockParser() },
-		...VARIANTS.filter((s) => s.name !== "P0 stock").map((s) => ({
-			name: s.name,
-			make: () => make(s),
-		})),
-	];
+	return VARIANTS.map((s) => ({ name: s.name, make: () => make(s) }));
 }
 
 export function truthKeys(frames: readonly Frame[]): string[] {
@@ -61,7 +61,8 @@ export interface DropRow {
 	worst: number;
 }
 
-const SLICE = 8; // frames of context on each side of a drop
+const SLICE = 8; // frames of context before a drop
+const SLICE_AFTER = 16; // frames after: P6 needs up to j + 11 bytes of confirmation
 
 export function singleDropSweep(frames: readonly Frame[], fill: Fill): DropRow[] {
 	const w = refill(frames, fill);
@@ -78,18 +79,23 @@ export function singleDropSweep(frames: readonly Frame[], fill: Fill): DropRow[]
 		worst: 0,
 	}));
 
-	for (let k = 0; k < w.length; k++) {
+	// The last two frames are skipped: a parser that waits for a confirming header needs two frames
+	// of tail room, and a slice without it would charge the parser for the harness.
+	for (let k = 0; k + 2 < w.length; k++) {
 		const from = Math.max(0, k - SLICE);
-		const to = Math.min(w.length, k + SLICE + 1);
+		const to = Math.min(w.length, k + SLICE_AFTER + 1);
 		const slice = w.slice(from, to);
 		const base = serialise(slice);
 		const truth = truthAll.slice(from, to);
+		// A guarded parser has to earn its anchor from the stream, so every parser gets the same
+		// clean run-up: ninety-six whole frames ending exactly where the damage starts.
+		const warm = serialise(w.slice(Math.max(0, from - 96), from));
 		for (let pos = 0; pos < 10; pos++) {
 			const at = (k - from) * 10 + pos;
 			if (at >= base.length) continue;
 			const damaged = applyDamage(base, { kind: "charDrop", at });
 			for (const r of rows) {
-				const run = drive(r.make(), damaged, truth);
+				const run = drive(r.make(), damaged, truth, { warmup: warm });
 				r.drops++;
 				r.lost += run.lost;
 				r.phantom += run.phantom;
@@ -116,140 +122,12 @@ export function singleDropSweep(frames: readonly Frame[], fill: Fill): DropRow[]
 }
 
 // ---------------------------------------------------------------------------------------------
-// 3. memoryless character loss at a chosen rate
-// ---------------------------------------------------------------------------------------------
-
-export interface RateRow {
-	parser: string;
-	pChar: number;
-	seeds: number;
-	lostMean: number;
-	lostPct: number;
-	phantomMean: number;
-}
-
-export function rateSweep(
-	frames: readonly Frame[],
-	fill: Fill,
-	pChar: number,
-	seeds = 8,
-): RateRow[] {
-	const w = refill(frames, fill);
-	const bytes = serialise(w);
-	const truth = truthKeys(w);
-	const acc = parsers().map((p) => ({ parser: p.name, make: p.make, lost: 0, phantom: 0 }));
-	for (let s = 0; s < seeds; s++) {
-		const damaged = charLoss(bytes, pChar, new Rng(0x5150 + s * 7919));
-		for (const a of acc) {
-			const run = drive(a.make(), damaged, truth);
-			a.lost += run.lost;
-			a.phantom += run.phantom;
-		}
-	}
-	return acc.map((a) => ({
-		parser: a.parser,
-		pChar,
-		seeds,
-		lostMean: a.lost / seeds,
-		lostPct: (a.lost / seeds / truth.length) * 100,
-		phantomMean: a.phantom / seeds,
-	}));
-}
-
-/** Find p_char such that stock loses `target` of the slots, by bisection on the simulator. */
-export function solveRate(
-	frames: readonly Frame[],
-	fill: Fill,
-	targetPct: number,
-	seeds = 6,
-): number {
-	let lo = 1e-5;
-	let hi = 0.2;
-	for (let i = 0; i < 22; i++) {
-		const mid = (lo + hi) / 2;
-		const rows = rateSweep(frames, fill, mid, seeds);
-		const stock = rows[0]!;
-		if (stock.lostPct < targetPct) lo = mid;
-		else hi = mid;
-	}
-	return (lo + hi) / 2;
-}
-
-// ---------------------------------------------------------------------------------------------
-// 4. the hazard curve a mechanism predicts, versus the one measured
-// ---------------------------------------------------------------------------------------------
-
-export interface HazardRow {
-	parser: string;
-	table: { n: number; slots: number; empty: number; p: number }[];
-	holeHist: Map<number, number>;
-	lostPct: number;
-}
-
-export function hazardAt(
-	frames: readonly Frame[],
-	fill: Fill,
-	pChar: number,
-	seed: number,
-): HazardRow[] {
-	const w = refill(frames, fill);
-	const bytes = serialise(w);
-	const truth = truthKeys(w);
-	const damaged = charLoss(bytes, pChar, new Rng(seed));
-	return parsers().map((p) => {
-		const parser = p.make();
-		const keys = emitKeys(parser, damaged);
-		const occ = occupancy(truth, keys);
-		const lost = occ.filter((x) => !x).length;
-		return {
-			parser: p.name,
-			table: hazard(occ),
-			holeHist: holes(occ),
-			lostPct: (lost / truth.length) * 100,
-		};
-	});
-}
-
-/** Bursty loss: a cluster of failures that decays, i.e. a *state* rather than a channel. */
-export function burstHazard(
-	frames: readonly Frame[],
-	fill: Fill,
-	cfg: { base: number; burstRate: number; burstP: number; window: number; decay: number },
-	seed: number,
-): HazardRow[] {
-	const w = refill(frames, fill);
-	const bytes = serialise(w);
-	const truth = truthKeys(w);
-	const { out } = charLossBursty(
-		bytes,
-		cfg.base,
-		cfg.burstRate,
-		cfg.burstP,
-		cfg.window,
-		cfg.decay,
-		new Rng(seed),
-	);
-	return parsers().map((p) => {
-		const parser = p.make();
-		const keys = emitKeys(parser, out);
-		const occ = occupancy(truth, keys);
-		const lost = occ.filter((x) => !x).length;
-		return {
-			parser: p.name,
-			table: hazard(occ),
-			holeHist: holes(occ),
-			lostPct: (lost / truth.length) * 100,
-		};
-	});
-}
-
-// ---------------------------------------------------------------------------------------------
 // 5. mechanism (a): the frame is not all there
 // ---------------------------------------------------------------------------------------------
 
 export interface MechARow {
 	parser: string;
-	kind: "frameDrop" | "truncate(keep=5)" | "corrupt";
+	kind: "frameDrop" | "truncate(keep=5)" | "corruptHeader" | "corruptPayload";
 	events: number;
 	lost: number;
 	phantom: number;
@@ -260,23 +138,27 @@ export function mechanismA(frames: readonly Frame[], fill: Fill): MechARow[] {
 	const w = refill(frames, fill);
 	const truthAll = truthKeys(w);
 	const out: MechARow[] = [];
-	const cases: { kind: "frameDrop" | "truncate" | "corrupt"; label: MechARow["kind"] }[] = [
-		{ kind: "frameDrop", label: "frameDrop" },
-		{ kind: "truncate", label: "truncate(keep=5)" },
-		{ kind: "corrupt", label: "corrupt" },
+	const cases: { kind: "frameDrop" | "truncate" | "corrupt"; at: number; label: MechARow["kind"] }[] = [
+		{ kind: "frameDrop", at: 0, label: "frameDrop" },
+		{ kind: "truncate", at: 0, label: "truncate(keep=5)" },
+		// A bit flip in byte 0 is a header the table can refuse. A bit flip in a payload byte is
+		// invisible to every parser here, because the frame carries no checksum: the same event in
+		// two places, one detectable and one not.
+		{ kind: "corrupt", at: 0, label: "corruptHeader" },
+		{ kind: "corrupt", at: 5, label: "corruptPayload" },
 	];
 	for (const c of cases) {
 		const acc = parsers().map((p) => ({ parser: p.name, make: p.make, lost: 0, phantom: 0, n: 0 }));
-		for (let k = 0; k < w.length; k++) {
+		for (let k = 0; k + 2 < w.length; k++) {
 			const from = Math.max(0, k - SLICE);
-			const to = Math.min(w.length, k + SLICE + 1);
+			const to = Math.min(w.length, k + SLICE_AFTER + 1);
 			const base = serialise(w.slice(from, to));
 			const truth = truthAll.slice(from, to);
 			const at = (k - from) * 10;
 			if (at >= base.length) continue;
-			const damaged = applyDamage(base, { kind: c.kind, at, keep: 5 });
+			const damaged = applyDamage(base, { kind: c.kind, at: at + c.at, keep: 5 });
 			for (const a of acc) {
-				const run = drive(a.make(), damaged, truth);
+				const run = drive(a.make(), damaged, truth, { warmup: serialise(w.slice(Math.max(0, from - 96), from)) });
 				a.n++;
 				a.lost += run.lost;
 				a.phantom += run.phantom;

@@ -122,7 +122,7 @@ export function measurePayload(frames: readonly Frame[]): PayloadStats {
 		collision: { fill0: ca / n, fill1: cb / n },
 		collisionDispatch: { fill0: da / n, fill1: db / n },
 		headers,
-		freeBits: 7,
+		freeBits: 8,
 	};
 }
 

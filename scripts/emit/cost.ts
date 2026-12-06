@@ -26,35 +26,37 @@ export interface ArchCost {
 	perSampleOps: Record<Op, number>;
 	/** Reports per frame at 1 kHz emission, used to amortise `perSampleOps`. */
 	reportsPerSample: number;
-	/** Persistent state, bytes: the C struct for this architecture, `sizeof` printed by the bench. */
+	/** Persistent state, bytes: `scripts/emit/reference/emit_ref ram`, field sizes without padding. */
 	ramBytes: number;
-	romBytes: number;
+	/** Instructions in the compiled decision function, `gcc -Os -S`, whole function including cold paths. */
+	staticInstr: number;
 	note: string;
 }
 
 const Z = (): Record<Op, number> => ({ ldst: 0, alu: 0, mul: 0, div: 0, branch: 0 });
 
-function cost(id: string, reportOps: Partial<Record<Op, number>>, sampleOps: Partial<Record<Op, number>>, ramBytes: number, romBytes: number, note: string): ArchCost {
+function cost(id: string, reportOps: Partial<Record<Op, number>>, sampleOps: Partial<Record<Op, number>>, ramBytes: number, staticInstr: number, note: string): ArchCost {
 	return {
 		id,
 		ops: { ...Z(), ...reportOps },
 		perSampleOps: { ...Z(), ...sampleOps },
 		reportsPerSample: 4.7,
 		ramBytes,
-		romBytes,
+		staticInstr,
 		note,
 	};
 }
 
 const BUILD = { ldst: 12, alu: 4, branch: 2 }; // 6 halfword loads + 6 halfword stores, pointer tests
 
+/** `staticInstr` and `ramBytes` are read from the reference build; the op counts are the hot path. */
 export const COSTS: ArchCost[] = [
-	cost("A-stock", { ...BUILD }, {}, 96, 210, "one 12-byte copy, no arithmetic"),
-	cost("B-hold", { ...BUILD, alu: 8, branch: 4 }, {}, 96, 244, "copy + staleness test + duplicate suppression"),
-	cost("C-interp", { ldst: 20, alu: 22, mul: 5, div: 5, branch: 6 }, { alu: 6, div: 1 }, 112, 520, "five lerps across two samples, one delay estimate per frame"),
-	cost("D-predict", { ldst: 16, alu: 24, mul: 2, div: 2, branch: 8 }, { ldst: 4, mul: 2, div: 2 }, 112, 560, "two extrapolations clamped to ±B, velocity once per frame"),
-	cost("E-hybrid", { ldst: 18, alu: 34, mul: 2, div: 2, branch: 12 }, { ldst: 6, mul: 4, div: 4 }, 144, 780, "D plus a three-mode selector and a consistency test"),
-	cost("F-stamp", { ldst: 2, alu: 3 }, {}, 8, 40, "one shift, one mask, one halfword store"),
+	cost("A-stock", { ...BUILD }, {}, 132, 21, "one 12-byte copy, no arithmetic"),
+	cost("B-hold", { ...BUILD, alu: 8, branch: 4 }, {}, 108, 35, "copy + staleness test + duplicate suppression"),
+	cost("C-interp", { ldst: 20, alu: 22, mul: 5, div: 5, branch: 6 }, { alu: 6, div: 1 }, 111, 130, "five lerps across two samples, one delay estimate per frame"),
+	cost("D-predict", { ldst: 16, alu: 24, mul: 2, div: 2, branch: 8 }, { ldst: 4, mul: 2, div: 2 }, 132, 97, "two extrapolations clamped to ±B, velocity once per frame"),
+	cost("E-hybrid", { ldst: 18, alu: 34, mul: 2, div: 2, branch: 12 }, { ldst: 6, mul: 4, div: 4 }, 132, 205, "D plus a three-mode selector and a consistency test"),
+	cost("F-stamp", { ldst: 2, alu: 3 }, {}, 0, 8, "one shift, one mask, one halfword store; the flag rides in existing state"),
 ];
 
 export interface Costed {
@@ -64,7 +66,7 @@ export interface Costed {
 	/** Percent of the 72 000 cycles in one 1 ms USB frame. */
 	framePercent: number;
 	ramBytes: number;
-	romBytes: number;
+	staticInstr: number;
 }
 
 export function cyclesOf(c: ArchCost): number {
@@ -83,7 +85,7 @@ export function costed(): Costed[] {
 			usPerReport: cycles / 72,
 			framePercent: (cycles / 72_000) * 100,
 			ramBytes: c.ramBytes,
-			romBytes: c.romBytes,
+			staticInstr: c.staticInstr,
 		};
 	});
 }
@@ -91,7 +93,7 @@ export function costed(): Costed[] {
 if (import.meta.main) {
 	for (const c of costed()) {
 		console.log(
-			`${c.id.padEnd(10)} ${String(c.cyclesPerReport).padStart(4)} cyc  ${c.usPerReport.toFixed(2)} µs  ${c.framePercent.toFixed(3)} % frame  RAM ${c.ramBytes} B  ROM ${c.romBytes} B`,
+			`${c.id.padEnd(10)} ${String(c.cyclesPerReport).padStart(4)} cyc  ${c.usPerReport.toFixed(2)} µs  ${c.framePercent.toFixed(3)} % frame  ${String(c.staticInstr).padStart(4)} instr  RAM ${c.ramBytes} B`,
 		);
 	}
 }

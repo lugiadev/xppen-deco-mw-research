@@ -29,6 +29,7 @@ export const STOCK_LIKE: Settings = {
 	budget: 0,
 	stateBytes: 0,
 	a0SourceArm: true,
+	flushOnAccept: true,
 };
 
 /** P1: the whole-buffer discard becomes a one-byte slide, and the slide is retried at once. */
@@ -56,6 +57,7 @@ export const RING_OCCUPANCY: Settings = {
 	retry: 1,
 	budget: 1e9,
 	stateBytes: 2,
+	flushOnAccept: false,
 };
 
 /** P4: P3 with a counted, bounded resync budget that gives up into a discard. */
@@ -84,6 +86,24 @@ export const ANCHORED_VERIFIED: Settings = {
 	confirm: 2,
 };
 
+/**
+ * P7: P5 with a runtime guard on the anchor.
+ *
+ * P5 recovers a report per event when the service's don't-care bits are quiet and destroys the
+ * stream when they are not, and the firmware cannot tell which service it is talking to. The guard
+ * measures the one observable that separates the two cases — how often a live header turns up
+ * inside a window — and takes the anchor away when that stops being rare. `window` is 64 frames,
+ * about 0.3 s, and `maxRate` is 1/8: far above anything a clean payload produces and far below
+ * anything a dirty one produces.
+ */
+export const ANCHORED_GUARDED: Settings = {
+	...ANCHORED,
+	name: "P7 anchored-guarded",
+	guard: { window: 64, maxRate: 1 / 8 },
+	fallbackDiscard: "all",
+	stateBytes: 5,
+};
+
 export const VARIANTS: readonly Settings[] = [
 	STOCK_LIKE,
 	SCAN_FORWARD,
@@ -92,6 +112,7 @@ export const VARIANTS: readonly Settings[] = [
 	BUDGETED,
 	ANCHORED,
 	ANCHORED_VERIFIED,
+	ANCHORED_GUARDED,
 ];
 
 /** Short keys for table columns. */
@@ -103,6 +124,7 @@ export const KEY: Record<string, string> = {
 	"P4 budgeted": "P4",
 	"P5 anchored": "P5",
 	"P6 anchored-verified": "P6",
+	"P7 anchored-guarded": "P7",
 };
 
 export function make(s: Settings, state = 0): EngineParser {

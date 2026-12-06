@@ -9,12 +9,22 @@
  *
  * Build with `make`. Nothing here is linked into anything that runs on the tablet.
  */
+#include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 
 #include "emit.h"
 
+#ifdef XPD_HOST_BUILD
+size_t xpd_ram_bytes(uint8_t arch);
+#endif
+
 int main(int argc, char **argv) {
+	if (argc > 1 && strcmp(argv[1], "ram") == 0) {
+		for (int a = 0; a < XPD_ARCH_COUNT; a++) printf("%d %zu\n", a, xpd_ram_bytes((uint8_t)a));
+		return 0;
+	}
 	const int arch = argc > 1 ? atoi(argv[1]) : 0;
 	const int stamped = argc > 2 ? atoi(argv[2]) : 0;
 
@@ -24,7 +34,7 @@ int main(int argc, char **argv) {
 		long long t;
 		int type, x, y, pressure, tx, ty;
 		if (scanf("%lld %d %d %d %d %d %d", &t, &type, &x, &y, &pressure, &tx, &ty) != 7) break;
-		s[n++] = (xpd_sample){(int64_t)t, (int16_t)x, (int16_t)y, (uint16_t)pressure, (int8_t)tx, (int8_t)ty, (uint8_t)type};
+		s[n++] = (xpd_sample){(int64_t)t, (int32_t)x, (int32_t)y, (uint16_t)pressure, (int8_t)tx, (int8_t)ty, (uint8_t)type};
 	}
 	if (n == 0) return 0;
 

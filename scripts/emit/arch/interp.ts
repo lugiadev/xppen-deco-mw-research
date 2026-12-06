@@ -9,7 +9,7 @@
 // the path than a held sample is to the present. What it costs is everything else.
 
 import type { Emitter, Emit, Sample } from "../types";
-import { type History, PRESSURE_MASK, clamp, copyEmit, defaults, i8, mulDiv, push, staleGuard, u8 } from "./common";
+import { type History, PRESSURE_MASK, clamp, copyEmit, defaults, i8, mulDiv, push, staleGuard, u8 , originOf } from "./common";
 
 export class Interp implements Emitter {
 	readonly id = "C-interp";
@@ -50,23 +50,24 @@ export class Interp implements Emitter {
 		const pressureOld = s1.pressure & PRESSURE_MASK;
 		const pressure = clamp(lerp(pressureOld, pressureNew), 0, PRESSURE_MASK);
 
+		const report = {
+			type: s2.type,
+			x: clamp(lerp(s1.x, s2.x), 0, 0xffff),
+			y: clamp(lerp(s1.y, s2.y), 0, 0xffff),
+			// Pressure is interpolated; the status bits (hover flag included) come from the newer
+			// frame, because they are a state and not a quantity.
+			pressure: (s2.pressure & ~PRESSURE_MASK) | pressure,
+			tiltX: u8(clamp(lerp(i8(s1.tiltX), i8(s2.tiltX)), -128, 127)),
+			tiltY: u8(clamp(lerp(i8(s1.tiltY), i8(s2.tiltY)), -128, 127)),
+			aux: 0,
+		};
 		return {
 			slotUs,
 			wireUs: slotUs + 1000,
-			report: {
-				type: s2.type,
-				x: clamp(lerp(s1.x, s2.x), 0, 0xffff),
-				y: clamp(lerp(s1.y, s2.y), 0, 0xffff),
-				// Pressure is interpolated; the status bits (hover flag included) come from the newer
-				// frame, because they are a state and not a quantity.
-				pressure: (s2.pressure & ~PRESSURE_MASK) | pressure,
-				tiltX: u8(clamp(lerp(i8(s1.tiltX), i8(s2.tiltX)), -128, 127)),
-				tiltY: u8(clamp(lerp(i8(s1.tiltY), i8(s2.tiltY)), -128, 127)),
-				aux: 0,
-			},
+			report,
 			claimUs: target,
 			srcUs: s2.tUs,
-			origin: "synthetic",
+			origin: originOf(report, s2),
 		};
 	}
 }

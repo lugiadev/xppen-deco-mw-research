@@ -20,7 +20,7 @@
 
 typedef struct {
 	int64_t t_us;
-	int16_t x, y;
+	int32_t x, y;
 	uint16_t pressure; /* bytes 6..7 verbatim: 13-bit pressure plus status bits */
 	int8_t tilt_x, tilt_y;
 	uint8_t type;

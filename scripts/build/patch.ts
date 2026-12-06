@@ -1,3 +1,4 @@
+// origin: new — see specs/results/2026-12-08-i1-build-pipeline/README.md
 // The patcher: stock image in, experimental image out.
 //
 // Three invariants, all enforced before a single byte is written:

@@ -1,3 +1,4 @@
+// origin: new — see specs/results/2026-12-08-i1-build-pipeline/README.md
 // Structural validation of a built image.
 //
 // The verifier does not care what a patch was trying to do. It answers five questions with
@@ -89,8 +90,8 @@ export function verify(image: Uint8Array, stock: Uint8Array, patch: Patch): Veri
 		ok: bootDiff < 0,
 		detail:
 			bootDiff < 0
-				? `0x08000000..0x${BOOTLOADER_REGION.end.toString(16)} identical`
-				: `first difference at 0x${(0x08000000 + bootDiff).toString(16)}`,
+				? `${hex(0x08000000)}..${hex(BOOTLOADER_REGION.end)} identical`
+				: `first difference at ${hex(0x08000000 + bootDiff)}`,
 	});
 
 	const settingsStart = SETTINGS_REGION.start - 0x08000000;
@@ -101,8 +102,8 @@ export function verify(image: Uint8Array, stock: Uint8Array, patch: Patch): Veri
 		ok: settingsDiff < 0,
 		detail:
 			settingsDiff < 0
-				? `0x${SETTINGS_REGION.start.toString(16)}..0x${SETTINGS_REGION.end.toString(16)} identical`
-				: `first difference at 0x${(0x08000000 + settingsDiff).toString(16)}`,
+				? `${hex(SETTINGS_REGION.start)}..${hex(SETTINGS_REGION.end)} identical`
+				: `first difference at ${hex(0x08000000 + settingsDiff)}`,
 	});
 
 	const byteDiff: ChangedByte[] = [];
@@ -133,8 +134,8 @@ export function verify(image: Uint8Array, stock: Uint8Array, patch: Patch): Veri
 		ok: outOfRegion.length === 0,
 		detail:
 			outOfRegion.length === 0
-				? `all writes inside 0x${APP_REGION.start.toString(16)}..0x${APP_REGION.end.toString(16)} or a declared cave`
-				: `${outOfRegion.length} write(s) outside the writable regions, first at 0x${outOfRegion[0]!.address.toString(16)}`,
+				? `all writes inside ${hex(APP_REGION.start)}..${hex(APP_REGION.end)} or a declared cave`
+				: `${outOfRegion.length} write(s) outside the writable regions, first at ${hex(outOfRegion[0]!.address)}`,
 	});
 
 	const stockCrc = crc16ccitt(stock);

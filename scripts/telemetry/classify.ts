@@ -82,14 +82,11 @@ export function predict(prev: Head, next: Head, nominalGapUs: number, hostGapUs:
 	const host: Verdict = built === null ? null : built > 1;
 	const bridge: Verdict = dWaste !== null ? dWaste > 0 : dFlush !== null ? dFlush > 0 : null;
 
+	// Slots the host saw minus reports the firmware built: the difference is slots the panel did
+	// not fill. A report lost downstream still occupies its slot, so it does not count here.
+	const slots = Math.max(1, Math.round(hostGapUs / nominalGapUs));
 	let panel: Verdict = null;
-	const longGap = hostGapUs > nominalGapUs * 1.5;
-	if (longGap) {
-		if (bridge === false) panel = true;
-		else if (bridge === true) panel = false;
-	} else if (bridge === false && built !== null) {
-		panel = false;
-	}
+	if (built !== null && bridge !== null) panel = slots > 1 && slots > built && !bridge;
 
 	const ambiguous = (m.seq > 0 && dSeq === null) || (m.waste > 0 && dWaste === null);
 	return { panel, bridge, host, ambiguous };
@@ -184,37 +181,43 @@ export function episodes(scheme: Scheme, reports: Built[]): Episode[] {
 	const delivered = reports.filter((r) => r.delivered);
 	if (delivered.length < 2) return [];
 	const m = MODULUS[scheme] ?? { seq: 0, waste: 0 };
+	const nominal = delivered[0]!.nominalGapUs;
 	const out: Episode[] = [];
 	let open: Episode | null = null;
-	for (let i = 1; i < delivered.length; i++) {
-		const prev = delivered[i - 1]!;
-		const next = delivered[i]!;
-		const truth = truthBetween(prev, next);
-		const any = truth.panel || truth.bridge || truth.host;
-		if (!any) {
-			if (open) out.push(open);
-			open = null;
-			continue;
-		}
-		if (!open) {
-			open = {
+
+	const add = (e: Episode | null, prev: Built, next: Built): Episode => {
+		const base: Episode =
+			e ??
+			{
 				from: prev.arrivalUs,
-				to: next.arrivalUs,
-				received: 1,
+				to: prev.arrivalUs,
+				received: 0,
 				dSeq: 0,
 				dWaste: 0,
 				slots: 0,
 				truth: { panel: false, bridge: false, host: false },
 				predicted: { panel: null, bridge: null, host: null },
 			};
-			open.dSeq = ((next.seq - prev.seq) % (m.seq || 1) + (m.seq || 1)) % (m.seq || 1);
-			open.dWaste = ((next.waste - prev.waste) % (m.waste || 1) + (m.waste || 1)) % (m.waste || 1);
-		} else {
-			open.dSeq = (open.dSeq + (next.seq - prev.seq)) % (m.seq || 1);
-			open.dWaste = (open.dWaste + (next.waste - prev.waste)) % (m.waste || 1);
+		if (m.seq > 0) base.dSeq = delta((base.dSeq + prev.seq) % m.seq, next.seq, m.seq);
+		if (m.waste > 0) base.dWaste = delta((base.dWaste + prev.waste) % m.waste, next.waste, m.waste);
+		base.to = next.arrivalUs;
+		base.received++;
+		return base;
+	};
+
+	for (let i = 1; i < delivered.length; i++) {
+		const prev = delivered[i - 1]!;
+		const next = delivered[i]!;
+		const truth = truthBetween(prev, next);
+		const any = truth.panel || truth.bridge || truth.host;
+		if (!any) {
+			if (open) {
+				out.push(open);
+				open = null;
+			}
+			continue;
 		}
-		open.to = next.arrivalUs;
-		open.received++;
+		open = add(open, prev, next);
 		open.truth.panel ||= truth.panel;
 		open.truth.bridge ||= truth.bridge;
 		open.truth.host ||= truth.host;
@@ -222,19 +225,10 @@ export function episodes(scheme: Scheme, reports: Built[]): Episode[] {
 	if (open) out.push(open);
 
 	for (const e of out) {
-		const nominal = delivered[0]!.nominalGapUs;
 		e.slots = Math.max(1, Math.round((e.to - e.from) / nominal));
-		const canSeq = m.seq > 0;
-		const canWaste = m.waste > 0;
-		// Reports built minus reports received: anything above that was built and never delivered.
-		e.predicted.host = canSeq ? e.dSeq > e.received : null;
-		e.predicted.bridge = canWaste ? e.dWaste > 0 : null;
-		if (canWaste && canSeq) {
-			const silent = e.dWaste === 0 && e.dSeq <= e.slots;
-			e.predicted.panel = e.slots > 1 && silent;
-		} else if (canWaste) {
-			e.predicted.panel = e.dWaste === 0 && e.slots > 1;
-		}
+		e.predicted.host = m.seq > 0 ? e.dSeq > e.received : null;
+		e.predicted.bridge = m.waste > 0 ? e.dWaste > 0 : null;
+		if (m.waste > 0 && m.seq > 0) e.predicted.panel = e.slots > 1 && e.slots > e.dSeq && e.dWaste === 0;
 	}
 	return out;
 }
@@ -253,10 +247,9 @@ export function scoreEpisodes(scheme: Scheme, reports: Built[]): EpisodeScore {
 		const kind = `${e.truth.panel ? "P" : ""}${e.truth.bridge ? "B" : ""}${e.truth.host ? "H" : ""}` || "none";
 		const bucket = (s.byKind[kind] ??= { n: 0, caught: 0, wrong: 0 });
 		bucket.n++;
-		const ok =
-			(e.predicted.panel === null || e.predicted.panel === e.truth.panel) &&
-			(e.predicted.bridge === null || e.predicted.bridge === e.truth.bridge) &&
-			(e.predicted.host === null || e.predicted.host === e.truth.host);
+		// A class that occurred must be positively decided; a class that did not occur must not be
+		// asserted. An undecided class is a miss, never a free pass.
+		const ok = CLASSES.every((k) => (e.truth[k] ? e.predicted[k] === true : e.predicted[k] !== true));
 		if (ok) {
 			bucket.caught++;
 			s.exact++;

@@ -19,3 +19,7 @@ artifacts/stock/mirrors/**
 *.bak
 *.tmp
 .DS_Store
+
+# Experimental firmware builds: the manifest is the record, the binary is regenerated.
+artifacts/builds/*.bin
+artifacts/builds/.test-*

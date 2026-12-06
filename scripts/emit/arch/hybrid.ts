@@ -14,7 +14,7 @@
 // not better detection; it is that saturation is treated as a stop sign instead of a wall.
 
 import type { Emitter, Emit, Sample } from "../types";
-import { type History, PRESSURE_MASK, clamp, copyEmit, defaults, i8, mulDiv, push, staleGuard, u8 } from "./common";
+import { type History, PRESSURE_MASK, clamp, copyEmit, defaults, i8, mulDiv, push, staleGuard, u8 , originOf } from "./common";
 
 type Mode = "predict" | "hold" | "interp";
 
@@ -71,21 +71,24 @@ export class Hybrid implements Emitter {
 			const dt = s2.tUs - s1.tUs;
 			const f = target - s1.tUs;
 			const lerp = (a: number, b: number): number => a + mulDiv(b - a, f, dt);
+			const report = {
+				type: s2.type,
+				x: clamp(lerp(s1.x, s2.x), 0, 0xffff),
+				y: clamp(lerp(s1.y, s2.y), 0, 0xffff),
+				pressure:
+					(s2.pressure & ~PRESSURE_MASK) |
+					clamp(lerp(s1.pressure & PRESSURE_MASK, s2.pressure & PRESSURE_MASK), 0, PRESSURE_MASK),
+				tiltX: u8(clamp(lerp(i8(s1.tiltX), i8(s2.tiltX)), -128, 127)),
+				tiltY: u8(clamp(lerp(i8(s1.tiltY), i8(s2.tiltY)), -128, 127)),
+				aux: 0,
+			};
 			return {
 				slotUs,
 				wireUs: slotUs + 1000,
-				report: {
-					type: s2.type,
-					x: clamp(lerp(s1.x, s2.x), 0, 0xffff),
-					y: clamp(lerp(s1.y, s2.y), 0, 0xffff),
-					pressure: (s2.pressure & ~PRESSURE_MASK) | clamp(lerp(s1.pressure & PRESSURE_MASK, s2.pressure & PRESSURE_MASK), 0, PRESSURE_MASK),
-					tiltX: u8(clamp(lerp(i8(s1.tiltX), i8(s2.tiltX)), -128, 127)),
-					tiltY: u8(clamp(lerp(i8(s1.tiltY), i8(s2.tiltY)), -128, 127)),
-					aux: 0,
-				},
+				report,
 				claimUs: target,
 				srcUs: s2.tUs,
-				origin: "synthetic",
+				origin: originOf(report, s2),
 			};
 		}
 
@@ -106,21 +109,22 @@ export class Hybrid implements Emitter {
 		}
 
 		this.modes.predict++;
+		const report = {
+			type: s2.type,
+			x: clamp(s2.x + cx, 0, 0xffff),
+			y: clamp(s2.y + cy, 0, 0xffff),
+			pressure: s2.pressure,
+			tiltX: s2.tiltX,
+			tiltY: s2.tiltY,
+			aux: 0,
+		};
 		return {
 			slotUs,
 			wireUs: slotUs + 1000,
-			report: {
-				type: s2.type,
-				x: clamp(s2.x + cx, 0, 0xffff),
-				y: clamp(s2.y + cy, 0, 0xffff),
-				pressure: s2.pressure,
-				tiltX: s2.tiltX,
-				tiltY: s2.tiltY,
-				aux: 0,
-			},
+			report,
 			claimUs: slotUs + 1000,
 			srcUs: s2.tUs,
-			origin: "synthetic",
+			origin: originOf(report, s2),
 		};
 	}
 }

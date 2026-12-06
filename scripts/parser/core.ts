@@ -44,6 +44,22 @@ export interface Settings {
 	stateBytes: number;
 	/** keep the stock 0xA0 arm (gate A only, memcpy of 10, flush) */
 	a0SourceArm?: boolean;
+	/**
+	 * True when an accepted frame ends with `sub_8007108(1)` — counter to zero and 0x100 bytes to
+	 * zero — rather than by advancing a cursor past ten bytes. Behaviourally identical, wildly
+	 * different in cost, and the difference is the whole point of the ring-policy row.
+	 */
+	flushOnAccept?: boolean;
+	/**
+	 * Runtime guard on the anchor test. When the service's don't-care bits are quiet, a live header
+	 * inside a window can only be a real frame start, and anchoring recovers the collateral report.
+	 * When they are not quiet, every window contains one and anchoring destroys the stream. The guard
+	 * measures the collision rate over a window of accepted frames and switches the anchor off when
+	 * it rises. It is the only setting here that is a safety mechanism rather than a framing one.
+	 */
+	guard?: { window: number; maxRate: number };
+	/** what a guarded parser falls back to when the anchor is withdrawn; stock's flush is the safe one */
+	fallbackDiscard?: Discard;
 }
 
 
@@ -59,6 +75,12 @@ export class EngineParser implements Parser {
 	idle = 0;
 	/** the resync budget remaining; refilled on every accepted frame */
 	private budgetLeft: number;
+	/** guard state: accepted frames seen in this window, and how many held a live header inside */
+	private guardFrames = 0;
+	private guardHits = 0;
+	/** fail closed: a guarded parser starts with the anchor off and only earns it by measurement */
+	private anchorOn = true;
+	private discardNow: Discard;
 	/** decisions taken in the current ISR call, for the worst-case latency report */
 	maxSteps = 0;
 	totalSteps = 0;
@@ -67,6 +89,8 @@ export class EngineParser implements Parser {
 		this.s = s;
 		this.name = s.name;
 		this.state = state;
+		this.anchorOn = s.guard === undefined;
+		this.discardNow = s.discard;
 		this.budgetLeft = s.budget;
 		this.counters.stateBytes = 0x30 + s.stateBytes;
 		this.counters.latencyBytes = GATE_B;
@@ -107,7 +131,10 @@ export class EngineParser implements Parser {
 			this.idSeen = 1;
 			this.idle = 0;
 			this.counters.dropped += count;
-			this.ring.drop(count);
+			if (this.s.flushOnAccept) {
+				this.counters.flushes++;
+				this.ring.clear();
+			} else this.ring.drop(count);
 			return true;
 		}
 
@@ -121,7 +148,10 @@ export class EngineParser implements Parser {
 		if (this.s.close === "header") {
 			if (!live) return this.reject(1);
 			const j = this.firstHeaderInside();
-			if (j > 0) {
+			// The guard observes the stream whether or not the anchor is currently allowed to act:
+			// a guard that only watched while the anchor was on could never turn it back on.
+			this.observeRing(j);
+			if (this.anchorOn && j > 0) {
 				// A header arrived before the tenth byte: the frame at the front is short. It cannot be
 				// repaired — which byte went is unknowable without a length or a checksum — but the
 				// stream resumes at j instead of being thrown away with it.
@@ -159,7 +189,10 @@ export class EngineParser implements Parser {
 		this.idle = 0;
 		this.budgetLeft = this.s.budget;
 		this.counters.dropped += FRAME_LEN;
-		this.ring.drop(FRAME_LEN);
+		if (this.s.flushOnAccept) {
+			this.counters.flushes++;
+			this.ring.clear();
+		} else this.ring.drop(FRAME_LEN);
 		return true;
 	}
 
@@ -183,8 +216,26 @@ export class EngineParser implements Parser {
 		return v >= 0x80 && (kindFor(v) !== null || v === A0_HEADER);
 	}
 
+	/**
+	 * Fold one window into the guard. The anchor is safe exactly while a live header inside a window
+	 * is rare, so the guard measures that rate and drops the anchor when it stops being rare. Without
+	 * it, a service that drives its eight don't-care bits high turns P5 from the best parser in the
+	 * set into the worst, and nothing in the stream announces the change.
+	 */
+	private observeRing(j: number): void {
+		const g = this.s.guard;
+		if (!g) return;
+		this.guardFrames++;
+		if (j > 0) this.guardHits++;
+		if (this.guardFrames < g.window) return;
+		this.anchorOn = this.guardHits / this.guardFrames <= g.maxRate;
+		this.discardNow = this.anchorOn ? this.s.discard : (this.s.fallbackDiscard ?? this.s.discard);
+		this.guardFrames = 0;
+		this.guardHits = 0;
+	}
+
 	private reject(n: number): boolean {
-		if (this.s.discard === "all") {
+		if (this.discardNow === "all") {
 			// `sub_8007108(1)`: counter to zero and 0x100 bytes to zero, then resume on the next byte.
 			this.counters.flushes++;
 			this.ring.clear();
@@ -232,6 +283,10 @@ export class EngineParser implements Parser {
 		this.budgetLeft = this.s.budget;
 		this.maxSteps = 0;
 		this.totalSteps = 0;
+		this.guardFrames = 0;
+		this.guardHits = 0;
+		this.anchorOn = this.s.guard === undefined;
+		this.discardNow = this.s.discard;
 		const sb = this.counters.stateBytes;
 		Object.assign(this.counters, emptyCounters(), { stateBytes: sb, latencyBytes: GATE_B });
 	}

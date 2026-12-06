@@ -80,3 +80,19 @@ export function defaults() {
 		gapUs: NOMINAL_GAP_US,
 	};
 }
+
+/**
+ * Label by payload, not by code path. A predictor whose velocity is zero produces a byte-identical
+ * copy of the sample; calling that synthetic inflates the synthetic share and hides the real one.
+ * REAL means the twelve bytes equal the newest frame's; SYNTHETIC means arithmetic moved them.
+ */
+export function originOf(report: Report, s: Sample): "real" | "synthetic" {
+	return report.type === s.type &&
+		report.x === s.x &&
+		report.y === s.y &&
+		report.pressure === s.pressure &&
+		report.tiltX === s.tiltX &&
+		report.tiltY === s.tiltY
+		? "real"
+		: "synthetic";
+}

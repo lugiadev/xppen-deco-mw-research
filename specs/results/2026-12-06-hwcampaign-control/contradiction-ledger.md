@@ -1729,3 +1729,48 @@ bare-metal SOF scheduler) fits inside 1 % at **48 MHz**, the lowest tier.
 
 **Clock scaling is closed. It cannot help, and the numbers say so by two orders of magnitude at the lowest
 supported tier.**
+
+## CL-106 — A3 regressed on CL-79 and reintroduced the 9-byte frame · **recorded, CL-79 governs**
+
+A3's acquisition-pipeline dossier carries a "correction" that **reverses the settled finding**:
+
+> "the 115200 / 18 % figure is the pre-override default ... the operating rate is 19200 and stock sits at 98.9 %
+> of it"
+
+**That is wrong, twice.**
+
+| A3's premise | Arithmetic | Verdict |
+|---|---|---|
+| operating rate is 19200 | 10-byte frame at 19200 = **192.00 records/s** | measured emission **210.91 Hz** — **impossible** |
+| "\2213.3 nine-byte records/s" | 19200 / (9 × 10) = 213.33 | **but the frame is 10 bytes** (CL-61, three independent proofs) |
+| "98.9 % of it" | 210.91 / 213.33 | a 9-byte-at-19200 artifact; 210.91 / 1152 = **18.3 %** |
+
+**CL-79 governs.** The link cannot have been at 19200 during any capture, because 210.91 > 192.00. This is the
+**fifth** appearance of the frame-size error and the **second** attempt to re-open the 19200 conclusion after it
+was arithmetically closed.
+
+### But A3's central conclusion survives, on a different argument
+
+A3 concludes that **stock already minimises freshness age** — a 1 kHz emitter re-sending a held sample moves 5×
+the traffic, 79.9 % byte-identical, and lands *worse* (2.96 ms vs 0.964 ms) with the held sample's own age
+unchanged.
+
+**That conclusion does not depend on the wire rate.** It follows from the emit path alone: the report leaves at
+the first IN token after the frame lands, so emitting more often adds duplicates without producing a fresher
+newest sample. The panel sets freshness; the emitter cannot improve on it by firing more often.
+
+**So: the reasoning is refuted, the conclusion stands.** Recorded separately so a later reader does not discard a
+correct result along with a wrong derivation — and does not inherit the wrong derivation to reach it.
+
+### What A3 contributes that is new and sound
+
+- **SOF as the timebase is drift-free by construction** — the 1 ms Start-Of-Frame *is* the host's clock, so
+  clocking an emitter from it has a zero drift term rather than a compensated one.
+- **If a local timer is unavoidable, make emission idempotent** — always emit the freshest sample, never the queue
+  head — so a clock slip produces a duplicate rather than a lost sample: 30 ppm becomes 0.9 duplicate slips per
+  30 s instead of a dropped report.
+- **Metadata error is ppm × age**: 0.6 µs at 20 ms on HSE, 200 µs on HSI — which is why only an HSI-clocked design
+  needs SOF discipline at all.
+- **DMA and bare-metal move CPU, not bytes.** DMA saves 0.12 pp of a 99.4 %-idle core and needs an IDLE-line
+  harvest; a half-buffer harvest costs **+66.7 ms** of latency because latency = buffer bytes / 1920 B/s.
+  Bare-metal saves 0.28 pp and the pen path was never on RTX, so output is bit-identical.

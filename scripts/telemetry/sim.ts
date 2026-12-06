@@ -39,6 +39,7 @@ export const STOCK: Timing = {
 
 export type Fault =
 	| { kind: "panel-skip"; frames: number[] }
+	| { kind: "bad-type"; frames: number[] }
 	| { kind: "byte-loss"; at: Array<{ frame: number; index: number }> }
 	| { kind: "endpoint-busy"; reports: number[] };
 
@@ -130,9 +131,11 @@ export function simulate(opts: SimOptions): SimResult {
 
 	const skip = new Set<number>();
 	const lost = new Set<string>();
+	const badType = new Set<number>();
 	const busy = new Set<number>();
 	for (const f of opts.faults) {
 		if (f.kind === "panel-skip") for (const k of f.frames) skip.add(k);
+		if (f.kind === "bad-type") for (const k of f.frames) badType.add(k);
 		if (f.kind === "byte-loss") for (const a of f.at) lost.add(`${a.frame}:${a.index}`);
 		if (f.kind === "endpoint-busy") for (const r of f.reports) busy.add(r);
 	}
@@ -150,6 +153,7 @@ export function simulate(opts: SimOptions): SimResult {
 		emitted++;
 		const start = k * periodUs + (jitter ? (rand() * 2 - 1) * jitter : 0);
 		const payload = frameBytesOf(k);
+		if (badType.has(k)) payload[0] = 0xc6; // a header the 58-case table sends to loc_8009920
 		for (let i = 0; i < timing.frameBytes; i++) {
 			wire.push({ tUs: start + i * byteUs, value: payload[i]!, frame: k, index: i });
 		}

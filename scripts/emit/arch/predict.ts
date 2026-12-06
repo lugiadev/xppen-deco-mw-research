@@ -10,7 +10,7 @@
 // wrong for one frame by the time it fires. The measurement is in the dossier.
 
 import type { Emitter, Emit, Sample } from "../types";
-import { type History, clamp, copyEmit, defaults, mulDiv, push, staleGuard } from "./common";
+import { type History, clamp, copyEmit, defaults, mulDiv, push, staleGuard , originOf } from "./common";
 
 export class Predict implements Emitter {
 	readonly id = "D-predict";
@@ -71,21 +71,22 @@ export class Predict implements Emitter {
 		const by = clamp(cy, -this.cfg.boundUnits, this.cfg.boundUnits);
 		if (bx !== cx || by !== cy) this.clamped++;
 
+		const report = {
+			type: s.type,
+			x: clamp(s.x + bx, 0, 0xffff),
+			y: clamp(s.y + by, 0, 0xffff),
+			pressure: s.pressure,
+			tiltX: s.tiltX,
+			tiltY: s.tiltY,
+			aux: 0,
+		};
 		return {
 			slotUs,
 			wireUs: slotUs + 1000,
-			report: {
-				type: s.type,
-				x: clamp(s.x + bx, 0, 0xffff),
-				y: clamp(s.y + by, 0, 0xffff),
-				pressure: s.pressure,
-				tiltX: s.tiltX,
-				tiltY: s.tiltY,
-				aux: 0,
-			},
+			report,
 			claimUs: slotUs + 1000,
 			srcUs: s.tUs,
-			origin: "synthetic",
+			origin: originOf(report, s),
 		};
 	}
 }

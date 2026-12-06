@@ -110,11 +110,13 @@ export function reportReal(b: BenchResult): string {
 	for (const [input, cells] of byInput) {
 		const info = b.inputs.find((i) => i.id === input)!;
 		const base = baseline(cells)!.metrics;
-		const rows = cells.map((c) => {
-			const m = c.metrics;
-			return [
-				c.arch,
-				fmt(m.emitPerSec, 1),
+		const rows = cells
+			.filter((c) => !c.arch.includes("+"))
+			.map((c) => {
+				const m = c.metrics;
+				return [
+					c.arch,
+					fmt(m.emitPerSec, 1),
 				fmt(m.distinct10PerSec, 1),
 				fmt(m.syntheticFrac * 100, 0),
 				fmt(m.sampleAgeMs.p50, 2),
@@ -237,20 +239,23 @@ export function reportAggregate(b: BenchResult): string {
 	const rows: string[][] = [];
 	for (const arch of ARCHES) {
 		let fresh = 0;
-		let accurate = 0;
+		let acc50 = 0;
+		let acc95 = 0;
 		let both = 0;
 		for (const id of ids) {
 			const base = b.syn.find((c) => c.input === id && c.arch === "A-stock")!.metrics;
 			const cell = b.syn.find((c) => c.input === id && c.arch === arch.id)!.metrics;
 			const f = cell.declaredAgeMs.p50 < base.declaredAgeMs.p50;
-			const a = (cell.posErrInstantMm?.p95 ?? Infinity) < (base.posErrInstantMm?.p95 ?? 0);
+			const a50 = (cell.posErrInstantMm?.p50 ?? Infinity) < (base.posErrInstantMm?.p50 ?? 0);
+			const a95 = (cell.posErrInstantMm?.p95 ?? Infinity) < (base.posErrInstantMm?.p95 ?? 0);
 			if (f) fresh++;
-			if (a) accurate++;
-			if (f && a) both++;
+			if (a50) acc50++;
+			if (a95) acc95++;
+			if (f && a50) both++;
 		}
-		rows.push([arch.id, `${fresh}/${ids.length}`, `${accurate}/${ids.length}`, `${both}/${ids.length}`]);
+		rows.push([arch.id, `${fresh}/${ids.length}`, `${acc50}/${ids.length}`, `${acc95}/${ids.length}`, `${both}/${ids.length}`]);
 	}
-	return table("Beats stock on each axis, per trajectory", ["arch", "fresher", "more accurate", "both"], rows);
+	return table("Beats stock on each axis, per trajectory", ["arch", "fresher", "acc p50", "acc p95", "both (p50)"], rows);
 }
 
 /**

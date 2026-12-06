@@ -124,3 +124,23 @@ int xpd_opportunity(xpd_emitter *e, int64_t slot_us, xpd_report *out, int64_t *c
 	}
 	return 1;
 }
+
+#ifdef XPD_HOST_BUILD
+#include <stddef.h>
+/* RAM attributable to an architecture: the fields it actually touches. The reference build keeps one
+ * struct so that all five can be linked together; a firmware build selects one at compile time and
+ * the linker drops the rest. Counting the fields is the only way to compare them. */
+size_t xpd_ram_bytes(uint8_t arch) {
+	xpd_emitter *e = 0;
+	size_t base = sizeof(e->arch) + sizeof(e->stamped) + sizeof(e->cfg) + 3 * sizeof(xpd_sample) + sizeof(e->n);
+	switch (arch) {
+	case XPD_A_STOCK: return base + sizeof(e->pending) + sizeof(e->pend);
+	case XPD_B_HOLD: return base + sizeof(e->last_oor);
+	case XPD_C_INTERP: return base + sizeof(e->delay_us);
+	case XPD_D_PREDICT:
+	case XPD_E_HYBRID:
+		return base + sizeof(e->vx) + sizeof(e->vy) + sizeof(e->prev_vx) + sizeof(e->prev_vy) + sizeof(e->turn_until_us) + sizeof(e->hole_pending);
+	default: return base;
+	}
+}
+#endif

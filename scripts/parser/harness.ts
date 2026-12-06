@@ -94,6 +94,8 @@ export interface RigOpts {
 	 * can observe: a phantom report fills a slot, so it hides a loss from the host while corrupting it.
 	 */
 	origIndex?: Int32Array;
+	/** clean bytes pushed after reset and before the measured stream; their emits are discarded */
+	warmup?: Uint8Array;
 }
 
 /** Drive `p` over `bytes` and account the result against `truth`. */
@@ -107,6 +109,12 @@ export function drive(
 	const emitted: string[] = [];
 	const out: Emit[] = [];
 	const byFrame = new Int32Array(truth.length).fill(0);
+	if (opts.warmup) {
+		for (let i = 0; i < opts.warmup.length; i++) {
+			out.length = 0;
+			p.push(opts.warmup[i]!, out);
+		}
+	}
 	for (let i = 0; i < bytes.length; i++) {
 		out.length = 0;
 		p.push(bytes[i]!, out);

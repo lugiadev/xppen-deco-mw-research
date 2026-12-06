@@ -150,13 +150,25 @@ export function reportKey(r: Report): string {
 }
 
 /**
- * Don't-care bits, per byte: 0 = mask, value is free on the wire.
- * buf1:1(buf7), buf2:2(bits 6,7), buf6:1(bit7), buf7:1(bit7), buf8:1(bit7), buf9:1(bit7).
- * Seven of the 72 payload bits are unconstrained by anything the parser can observe. Any injection
- * model that sets them must say which value it chose; `fill` does, and the harness runs both ends.
+ * Don't-care bits, indexed by wire byte position 0..9, as the mask of bits the 12-byte HID report
+ * cannot reveal. Derived from the extraction at 0x08009A98..0x08009B3E, bit by bit:
+ *
+ *   buf1  bits 0-6 -> X 9-15 (bit 6 -> X15, always 0 in this panel's range); bit 7 dropped    -> 0x80
+ *   buf2  bits 0-5 -> X 2-7, bit 6 -> X 8 by both routes; bit 7 dropped                     -> 0x80
+ *   buf3  bits 0-6 -> Y 9-15; bit 7 dropped                                                  -> 0x80
+ *   buf4  bits 0-5 -> Y 2-7, bit 6 -> Y 8 by both routes; bit 7 dropped                      -> 0x80
+ *   buf5  bit 7 -> P bit 14, carried by the report                                           -> 0x00
+ *   buf6  bits 0-6 -> P 0-6 (masked); bit 7 free                                             -> 0x80
+ *   buf7  bits 0-6 -> tilt X (masked); bit 7 free                                            -> 0x80
+ *   buf8  bits 0-6 -> tilt Y (masked); bit 7 free                                            -> 0x80
+ *   buf9  bits 0-6 -> X/Y low pair, contact, buttons; bit 7 free                             -> 0x80
+ *
+ * Eight free bits per frame out of 72 payload bits. Any injection model has to choose a value for
+ * them; the harness runs 0x00 and 0xFF and reports both. The true fill is NOT MEASURED — the host
+ * side cannot see it — so no conclusion below rests on one choice.
  */
 export const DONT_CARE: readonly (readonly number[])[] = [
-	[], [0x80], [0x40, 0x80], [], [], [0x80], [], [0x80], [0x80], [0x80],
+	[], [0x80], [0x80], [0x80], [0x80], [], [0x80], [0x80], [0x80], [0x80],
 ];
 
 export function freeMask(i: number): number {
