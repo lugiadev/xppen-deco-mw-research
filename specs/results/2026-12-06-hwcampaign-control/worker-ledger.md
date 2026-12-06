@@ -57,6 +57,8 @@ judged exactly as hard as external ones.
 
 | P3 | Pi / DeepSeek | Motion degradation | **outstanding** | reframed the whole phenomenon (no rate change, 14.1 % slot loss); refuted all five hypotheses with numbers; flagged its own anomalous measurement instead of smoothing it | none found |
 
+| P18 | Pi / DeepSeek | Mode channel | **outstanding** | fully traced `M`; reframed a hoped-for lever into a usable oracle; found the two-call-site correction and the no-report hazard | none found |
+
 ---
 
 ## 2. Recurring analytical mistakes

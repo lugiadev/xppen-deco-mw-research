@@ -215,6 +215,9 @@ describe("LOG integrity", () => {
 	});
 
 	const hasGit = Boolean(Bun.which("git"));
+	// Timeout raised from the 5 s default: once captures became tracked (the .gitignore change in the
+	// baseline commit), each fixture's `git add -A` legitimately hashes ~1 MB of pcaps. The test is doing
+	// real work, not hanging — 5 s stopped fitting it.
 	test.skipIf(!hasGit)("LOG.md is append-only against HEAD", () => {
 		const dir = fixture();
 		const git = (...args: string[]) => Bun.spawnSync(["git", "-C", dir, ...args], { stdout: "pipe", stderr: "pipe" });
@@ -224,7 +227,7 @@ describe("LOG integrity", () => {
 		const path = join(dir, LOG);
 		writeFileSync(path, readFileSync(path, "utf8").replace("Bootstrap candidate delivered", "Bootstrap candidate rewritten"));
 		expect(errorsOf(dir).some((e) => e.file === LOG && /append-only/.test(e.message))).toBe(true);
-	});
+	}, 60_000);
 
 	test("a deterministic rerun writes nothing", () => {
 		const dir = fixture();

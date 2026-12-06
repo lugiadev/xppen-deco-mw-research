@@ -179,6 +179,16 @@ is where the ceiling lives.
 | 134 | Report period in bit-times | **90.55** at 19200 | V | P3, 0.5 % | 9 B predicts 90; 10 B predicts 100 |
 | 135 | 10-byte at 19200 | would need a **4.716 ms** period but delivers **5.208 ms** | V | arithmetic | the measurement side of CL-61 |
 
+| 136 | Command that sets `M` | vendor OUT `bRequest=0xB2`, `wValue=0x02MM` | V | P18 | runs the full panel open, not a flag poke |
+| 137 | `M` value validation | **none** - 0..255, no table, no range check, no branch on value | V | P18 | four readers, none branches |
+| 138 | Handshake frame | 13 B min; panel **byte 8** only; **second** frame decides | V | P18 | first frame wipes ring, buf[8]=0 by construction |
+| 139 | Handshake recovery | **no timeout, no retry, no watchdog** | V | P18 | mismatch = ring wipe, state unchanged |
+| 140 | State while `F0 != 0` | **no HID reports at all** | V | P18 | recovery `B2 02 00` or replug |
+| 141 | `M` as wire-rate control | **impossible** - `sub_8006B28(1,0x4B00)` is the only baud write, never revisited | V | P18 | CL-71 |
+| 142 | `M` as a panel-mode oracle | 256 binary answers from panel byte 8 | I | P18 reframing | the useful result |
+| 143 | Pass-through payload | **25 usable bytes**, not 32; single-slot, deferred, lossy | V | P18 | CL-73 corrects CL-62 |
+| 144 | `sub_8008B68` call sites | **two** (B2 02 and 0xCC), not one | V | P18 | corrects P9 |
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

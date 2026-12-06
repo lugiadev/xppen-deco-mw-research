@@ -100,17 +100,20 @@ export function rayleigh(phases: number[]): { R: number; Z: number; p: number; n
 
 /** Upper-tail p of a chi-square statistic, Wilson-Hilferty normal approximation. */
 export function chi2P(x: number, df: number): number {
-	if (df <= 0) return Number.NaN;
+	if (df <= 0 || !Number.isFinite(x)) return Number.NaN;
 	const t = (x / df) ** (1 / 3);
-	const z = ((1 - 2 / (9 * df)) - t) / Math.sqrt(2 / (9 * df));
+	const z = (t - (1 - 2 / (9 * df))) / Math.sqrt(2 / (9 * df));
 	return 0.5 * erfc(z / Math.SQRT2);
 }
 
+/** Complementary error function, Abramowitz-Stegun 7.1.26 (|abs err| < 1.5e-7). */
 function erfc(x: number): number {
-	const t = 1 / (1 + 0.3275911 * Math.abs(x));
-	const y =
-		1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
-	return x >= 0 ? y : 2 - y;
+	const z = Math.abs(x);
+	const t = 1 / (1 + 0.3275911 * z);
+	const poly =
+		((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+	const e = poly * Math.exp(-z * z);
+	return x >= 0 ? e : 2 - e;
 }
 
 /**

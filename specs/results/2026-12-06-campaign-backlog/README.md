@@ -349,7 +349,7 @@ controller performance, absolute physical limits. **HW0868 remains a candidate, 
 | P11 | Independent challenge | **done** — broke 4 conclusions; found bridge lossiness (CL-56) |
 | P19 | **Reconcile CL-61: 10-byte static proof vs 90.55-bit measured period** | — | active, campaign centre |
 | P20 | What gates the 2–25-period stalls in window C? | — | active |
-| P18 | **`M` mode negotiation: enumerate values, semantics, and whether any mode is faster** | — | **active, highest lever** |
+| P18 | `M` mode negotiation | **done** — not a wire-rate lever (CL-71); usable as a 256-value **oracle** (CL-72); no watchdog, dead pen on reject (CL-70) |
 | P17 | **CL-61: resolve the four-way contradiction** | — | **active, campaign centre** |
 | P16 | STANDING PREMISE: frame size must be tested against distinct-report count before any reasoning builds on it | active |
 | P15 | CL-46: scan limit or transmit limit | **superseded by CL-61** |

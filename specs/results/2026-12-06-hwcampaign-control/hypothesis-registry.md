@@ -100,6 +100,10 @@ success criterion changes.
 | **H-AQ** | the panel produces nothing during C's stalls (source-side) | **best-supported inference** | coordinate advances 1 period, no catch-up; rings hold <=2 | P3 + P4, inference |
 | **H-AR** | the line runs at ~21,200 baud, not 19,200 | **live, reconciles CL-61** | required if frames are truly 10 B | needs USART2+8 read on device |
 
+| **H-AL** | the panel has operating modes selectable via `M` | **supported but panel-side only** | firmware branches on `M` zero times; handshake proves the panel reads it | semantics unknowable offline |
+| **H-AS** | `M` can be used as a 256-value oracle on panel byte 8 | **live** | each value gets one echo/silent answer | expensive per bit; dead pen on reject |
+| **H-AT** | `M` is a wire-rate lever | **refuted** | only baud write is `0x4B00` and never revisited | CL-71 |
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

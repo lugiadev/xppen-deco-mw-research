@@ -102,7 +102,7 @@ export function loadWindow(file: string): Window {
 		slots,
 		occupancy,
 		t0Ms: reps[0]!.tMs,
-		stalls: enumerateStalls(name, reps),
+		stalls: enumerateStalls(name, reps, b),
 		submits,
 		completes,
 	};
@@ -139,14 +139,16 @@ function assignSlots(reps: Rep[], b: number): number {
 	return last + 1;
 }
 
-export function enumerateStalls(w: string, reps: Rep[]): Stall[] {
+export function enumerateStalls(w: string, reps: Rep[], b: number): Stall[] {
 	const out: Stall[] = [];
 	for (let i = 1; i < reps.length; i++) {
 		const a = reps[i - 1]!;
 		const c = reps[i]!;
 		const dtMs = (c.tUs - a.tUs) / 1000;
-		if (dtMs <= STALL_MS) continue;
-		const k = Math.max(2, c.slot - a.slot);
+		// Slot units, not milliseconds: on the 1 ms delivery grid plus a drifting sub-ms offset a
+		// one-period interval lands anywhere in 3..6.1 ms, so a ms threshold misfires at the seam.
+		const k = Math.round(dtMs / b);
+		if (k < 2) continue;
 		out.push({
 			w,
 			before: i - 1,
@@ -203,7 +205,7 @@ export function bbox(wins: Window[]): Frame {
  * Motion quantities reject any leg that crosses a hole, so a stall inside the lookback cannot
  * manufacture the very feature it is being tested against.
  */
-export function featuresAt(reps: Rep[], endIdx: number, spanMs: number, frame: Frame): Feature | null {
+export function featuresAt(reps: Rep[], endIdx: number, spanMs: number, frame: Frame, b = 4.716): Feature | null {
 	const tEnd = reps[endIdx]!.tMs;
 	const idx: number[] = [];
 	for (let j = endIdx; j >= 0; j--) {
@@ -224,7 +226,7 @@ export function featuresAt(reps: Rep[], endIdx: number, spanMs: number, frame: F
 		const a = reps[idx[q - 1]!]!;
 		const c = reps[idx[q]!]!;
 		const dt = (c.tMs - a.tMs) / 1000;
-		if (dt <= 0 || dt > STALL_MS / 1000) {
+		if (dt <= 0 || dt > (1.5 * b) / 1000) {
 			sp.push(Number.NaN);
 			continue;
 		}
@@ -249,7 +251,7 @@ export function featuresAt(reps: Rep[], endIdx: number, spanMs: number, frame: F
 	}
 	for (let q = 1; q < idx.length; q++) {
 		const dt = (reps[idx[q]!]!.tMs - reps[idx[q - 1]!]!.tMs) / 1000;
-		if (dt <= 0 || dt > STALL_MS / 1000) continue;
+		if (dt <= 0 || dt > (1.5 * b) / 1000) continue;
 		pr.push((reps[idx[q]!]!.p - reps[idx[q - 1]!]!.p) / dt);
 	}
 	let pressSum = 0, pressMax = 0;

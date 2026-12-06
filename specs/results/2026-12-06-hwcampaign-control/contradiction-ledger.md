@@ -1119,6 +1119,75 @@ not been refuted. **Both stand. They cannot both be right. Neither is withdrawn.
 which would mean the BRR derived from the config value is not the value actually loaded. That is testable by
 reading `USART2+8` on the device and nowhere else.
 
+## CL-69 — `M` is not a rate control, and it is better than one · **resolved**
+
+P18 traced the whole channel and reached a verdict that is more useful than the lever I had hoped for.
+
+**How it is set.** Vendor OUT, `bmRequestType=0x02`, **`bRequest=0xB2`, `wValue=0x02MM`** — low byte `0x02`,
+`M` in the high byte. It is not a flag poke: `sub_8008754` writes `M` and then posts event `0x20000000`, which
+runs the **entire panel open sequence** — `sub_8007604`: `F0=1`, USART2 → `0x4B00`, GPIO reset pulse, the
+31-byte flash record at `0x0800A728`, `F2=1`. `0xCC` runs the same sequence with `M=0` forced.
+
+**Correction to P9:** the `M` setter `sub_8008B68` has **two** call sites, not one — `0x08008764` (`B2 02`) and
+`0x0800A372` (`0xCC`).
+
+**Value semantics: none.** `M` is `0..255`, validated nowhere — no table, no range check, no per-value constant.
+Four readers and **none branches on the value**: the `M==0` gate, `STRB M → 0x20000293` (record byte 8), the
+echo compare `buf[8]==M`, and `M=0` on success. The only value with firmware meaning is `0`.
+
+**The handshake is stricter than recorded.** 13-byte minimum; **panel byte 8 is the only byte read**; and it is
+the **second** frame that matters — frame #1 arrives with `F1==0`, the ring is wiped, `buf[8]` reads `0x00` by
+construction, so frame #1 only triggers the `M`-bearing RAM record (`0x2000028B`, 31 B). Frame #2 must carry
+`buf[8]==M`.
+
+**And there is no timeout, no retry and no watchdog.** On mismatch the ring is wiped and the state is unchanged.
+
+## CL-70 — The safety property that must gate any future `M` experiment · **recorded, and it is a hazard**
+
+> **While `F0 != 0` the firmware emits no HID reports at all.** Recovery is `B2 02 00` or a physical replug.
+
+So probing `M` values is not a read-only gesture: **an unaccepted `M` leaves the pen dead until it is reset.**
+Combined with CL-17 (the bootloader erase window covers the boot-state store at `0x0801C000`), any future
+`M` experiment carries both a soft-loss and a hard-loss path. This is exactly the kind of prerequisite the
+owner's governance requires to be documented *before* a proposal, not after.
+
+## CL-71 — Why `M` cannot be a wire-rate control · **resolved**
+
+`sub_8006B28(1,0x4B00)` is the **only** baud write in the image. It precedes the record and nothing revisits it.
+A panel that changed its speed in response to `M` would become unparseable, because the MCU never re-derives BRR
+after the handshake.
+
+**So `M` is a panel-internal mode at most — and the firmware branches on it zero times, meaning its semantics
+are entirely panel-side.** It is not a wire-rate lever, and CL-47's baud-negotiation idea is not reachable
+through it.
+
+## CL-72 — Better framing: `M` is a 256-value oracle · **new, and this is the useful result**
+
+P18's reframing, which I am adopting: rather than a control, `M` is a **probe of what the panel accepts**.
+
+Because the handshake requires the panel to echo `M` in byte 8 of frame #2, and because the firmware wipes the
+ring on mismatch, each `M` value gets exactly one binary answer from the panel: **echo or silence.** That turns
+256 values into 256 yes/no questions about panel-side state, with no protocol reverse-engineering needed.
+
+**What it could reveal:** whether the panel has discrete operating modes at all; how many; whether they cluster
+(value families suggest a bitfield); and whether any mode changes frame content, which is the only thing that
+could change rate. **What it cannot do:** raise the wire rate.
+
+**Cost:** one device cycle per value, each with a recovery step, and a dead pen on rejection. That is expensive
+per bit — but it is a real measurement channel where I thought there was none.
+
+## CL-73 — The pass-through is narrower than recorded
+
+The raw channel is entered on `bmRequestType==0x02` ∧ `M!=0` ∧ ¬(`0xB2` with `wValue` low `0x02`). It copies
+**32 bytes from `&buf[1]`** into a global at `0x20001565` and the task writes them to USART2 as one unframed
+burst.
+
+**Those are not 32 free bytes.** The layout is `[bRequest, wValueLE, wIndexLE, wLengthLE, data0..24]` — **7
+request fields and 25 payload bytes**, with one 2-byte prefix unreachable. The buffer is **single-slot** and the
+write is **deferred**, so back-to-back requests are lossy.
+
+**I recorded "32 raw host bytes" in CL-62. That is corrected to 25 usable payload bytes, single-slot.**
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,
