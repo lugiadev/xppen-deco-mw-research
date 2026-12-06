@@ -72,6 +72,8 @@ export interface LiveDeployOptions {
 	spanBytes?: number;
 	/** Info poll attempts after finalize, before the outcome is declared ambiguous. */
 	confirmPolls?: number;
+	/** How long the device is given to finish erasing before the blank read-back starts. */
+	eraseSettleMs?: number;
 }
 
 const RECORD_CHUNK = 32;
@@ -175,6 +177,10 @@ export function liveDeploy(options: LiveDeployOptions): Outcome {
 		});
 
 		// ---- independent confirmation that the erase happened -------------------------------
+		// The erase runs while the device is unresponsive, so the read-back is retried. Only the
+		// read is retried: the erase itself was sent once and is never re-sent.
+		Bun.sleepSync(options.eraseSettleMs ?? 4000);
+
 		step("verify-blank", () => {
 			const blank = crc16(new Uint8Array(BLANK_SPAN).fill(0xff));
 			// The program range must be blank, and so must the settings page: a wiped store is
@@ -187,7 +193,8 @@ export function liveDeploy(options: LiveDeployOptions): Outcome {
 				for (let off = 0; off < r.len; off += BLANK_SPAN) {
 					const len = Math.min(BLANK_SPAN, r.len - off);
 					const expected = len === BLANK_SPAN ? blank : crc16(new Uint8Array(len).fill(0xff));
-					const rep = session.request(rangeCrcRequest(r.at + off, len));
+					let rep: Uint8Array | null = null;
+					for (let attempt = 0; attempt < 4 && !rep; attempt++) rep = session.request(rangeCrcRequest(r.at + off, len));
 					if (!rep) {
 						throw new Stop("verify-blank", `no reply reading 0x${(r.at + off).toString(16)}: erase result unknown, not repeating it`);
 					}

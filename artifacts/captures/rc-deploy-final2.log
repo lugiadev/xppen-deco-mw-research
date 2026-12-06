@@ -1,0 +1,8 @@
+2026-12-06T15:18:07.851Z	attempt	precheck grant, hash, journal, identity
+2026-12-06T15:18:07.865Z	ok	precheck
+2026-12-06T15:18:07.880Z	bound	image e8443d821d314bda1a86e462dff63ec877f4db5c0c98e7a7baabdd39e72ee33c on 28BD:FFF1
+2026-12-06T15:18:07.880Z	attempt	erase cmd 2 over 0x08003800..0x0801F3FF
+2026-12-06T15:18:08.260Z	erase-reply	none (expected: cmd 2 is silent)
+2026-12-06T15:18:08.260Z	ok	erase
+2026-12-06T15:18:12.261Z	attempt	verify-blank undefined
+2026-12-06T15:18:12.290Z	stopped	verify-blank no reply reading 0x8003800: erase result unknown, not repeating it
