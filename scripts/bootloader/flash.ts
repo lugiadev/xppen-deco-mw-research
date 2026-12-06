@@ -56,6 +56,11 @@ export interface FlashHooks {
 	pgErr?: (address: number) => boolean;
 	/** Fires when the page holding `address` is write-protected. */
 	wrpErr?: (address: number) => boolean;
+	/**
+	 * Fires when a page erase fails. The device cannot report this: sub_80023F8 returns 0 on every
+	 * path (0x08002422) and command 2 replies without a status byte.
+	 */
+	eraseFail?: (page: number) => boolean;
 }
 
 /**
@@ -70,6 +75,7 @@ export class FlashModel {
 	pageErases = 0;
 	pgErrCount = 0;
 	wrpErrCount = 0;
+	eraseFailCount = 0;
 
 	constructor(bytes?: Uint8Array, hooks: FlashHooks = {}) {
 		if (bytes && bytes.length !== FLASH_SIZE) throw new Error(`flash image must be ${FLASH_SIZE} bytes`);
@@ -91,7 +97,7 @@ export class FlashModel {
 
 	readWord(address: number): number {
 		const off = this.offset(address);
-		return this.bytes[off] | (this.bytes[off + 1] << 8) | (this.bytes[off + 2] << 16) | (this.bytes[off + 3] << 24);
+		return (this.bytes[off] | (this.bytes[off + 1] << 8) | (this.bytes[off + 2] << 16) | (this.bytes[off + 3] << 24)) >>> 0;
 	}
 
 	/**
@@ -123,9 +129,14 @@ export class FlashModel {
 
 	/** One page erase, 0x0800051C's effect: the page becomes 0xFF. */
 	erasePage(address: number): void {
-		const off = this.offset(address - (address % PAGE_SIZE));
-		this.bytes.fill(0xff, off, off + PAGE_SIZE);
+		const page = address - (address % PAGE_SIZE);
 		this.pageErases++;
+		if (this.hooks.eraseFail?.(page)) {
+			this.eraseFailCount++;
+			return;
+		}
+		const off = this.offset(page);
+		this.bytes.fill(0xff, off, off + PAGE_SIZE);
 	}
 }
 

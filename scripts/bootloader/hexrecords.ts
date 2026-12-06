@@ -60,8 +60,18 @@ export interface EncodeOptions {
 	chunk?: number;
 }
 
+export interface EncodedPart {
+	bytes: Uint8Array;
+	/** The flash address this record's data lands on; 0 for a base record. */
+	address: number;
+}
+
 export interface EncodedStream {
 	bytes: Uint8Array;
+	/** One entry per record, in wire order. Frames are cut between these, never inside one: the
+	 * walker at 0x08002D36 starts at payload[1] and treats whatever it finds there as a record
+	 * header, and a record cannot span two frames. */
+	parts: EncodedPart[];
 	records: number;
 }
 
@@ -75,9 +85,9 @@ export function encodeRange(start: number, bytes: Uint8Array, options: EncodeOpt
 	if (chunk % 4 !== 0 || chunk <= 0 || chunk > 0xff) throw new Error("chunk must be a positive multiple of 4, at most 255");
 	if (start % 4 !== 0) throw new Error("start must be 4-aligned (the device stores words)");
 	if (bytes.length % 4 !== 0) throw new Error("length must be a multiple of 4 (0x08002DB6 pads from the stack)");
-	if (bytes.length === 0) return { bytes: new Uint8Array(0), records: 0 };
+	if (bytes.length === 0) return { bytes: new Uint8Array(0), parts: [], records: 0 };
 
-	const parts: Uint8Array[] = [];
+	const parts: EncodedPart[] = [];
 	let records = 0;
 	let cursor = 0;
 	let currentBase = -1;
@@ -87,25 +97,25 @@ export function encodeRange(start: number, bytes: Uint8Array, options: EncodeOpt
 		const base = address & 0xffff0000;
 		if (base !== currentBase) {
 			const seg = new Uint8Array([(base >>> 24) & 0xff, (base >>> 16) & 0xff]);
-			parts.push(encodeRecord(RECORD.extLinear, 0, seg));
+			parts.push({ bytes: encodeRecord(RECORD.extLinear, 0, seg), address: 0 });
 			records++;
 			currentBase = base;
 		}
 		const room = Math.min(chunk, bytes.length - cursor, 0x10000 - (address & 0xffff));
 		const take = room - (room % 4) || 4;
-		parts.push(encodeRecord(RECORD.data, address & 0xffff, bytes.subarray(cursor, cursor + take)));
+		parts.push({ bytes: encodeRecord(RECORD.data, address & 0xffff, bytes.subarray(cursor, cursor + take)), address });
 		records++;
 		cursor += take;
 	}
 
-	const total = parts.reduce((n, p) => n + p.length, 0);
+	const total = parts.reduce((n, p) => n + p.bytes.length, 0);
 	const out = new Uint8Array(total);
 	let at = 0;
 	for (const p of parts) {
-		out.set(p, at);
-		at += p.length;
+		out.set(p.bytes, at);
+		at += p.bytes.length;
 	}
-	return { bytes: out, records };
+	return { bytes: out, parts, records };
 }
 
 /** Walk a record stream the way the device does, including the "skip on bad sum" behaviour. */

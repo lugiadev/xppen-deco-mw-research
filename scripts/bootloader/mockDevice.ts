@@ -97,6 +97,9 @@ export class MockBootloader {
 	private staging: number[] = [];
 	/** 0x20000270, the 12-byte boot-state record image. */
 	bootState = new Uint8Array(12);
+	/** 0x2000028C / 0x20000290: the extended address carried between command-3 frames. */
+	private extLinear = 0;
+	private extSegment = 0;
 	private readonly restoreOnState2: boolean;
 
 	constructor(options: MockOptions) {
@@ -279,8 +282,11 @@ export class MockBootloader {
 	private cmdProgram(payload: Uint8Array): void {
 		let remaining = this.accIndex - 3; // records occupy payload[1 .. len-2]
 		let at = 1;
-		let extLinear = 0;
-		let extSegment = 0;
+		// The extended base lives in RAM at 0x2000028C/0x20000290 and survives the frame
+		// (0x08002D96 reads it, 0x08002DFE/0x08002E0E write it). A host should not rely on that:
+		// one dropped frame and the base is whatever the last accepted frame left behind.
+		let extLinear = this.extLinear;
+		let extSegment = this.extSegment;
 		while (remaining >= 5) {
 			const length = payload[at];
 			const consumed = length + 5;
@@ -326,6 +332,8 @@ export class MockBootloader {
 			remaining -= consumed;
 			at += consumed;
 		}
+		this.extLinear = extLinear;
+		this.extSegment = extSegment;
 		// Every exit from the walker, success or skip, reaches 0x08002E3A: len 1, payload {3}, and a
 		// status byte at payload[1] that the length never includes.
 		this.staging = [3];

@@ -76,13 +76,13 @@ export function syntheticTables(say: Say, series: WinMap): void {
 	say("`display` scores it against the pen at the millisecond the host shows it, holding between");
 	say("emissions: it measures the estimator *and* its lag, which is what a hand sees.");
 	say();
-	say("| trajectory | Hz | hold claim / display | bracket claim / display | extrap claim / display | hybrid claim / display |");
-	say("| --- | ---: | --- | --- | --- | --- |");
+	say("| trajectory | src | Hz | hold claim / display | bracket claim / display | extrap claim / display | hybrid claim / display |");
+	say("| --- | --- | ---: | --- | --- | --- | --- |");
 	for (const traj of TRAJECTORIES) {
 		for (const hz of CAD) {
 			const c = MODES.map((m) => cursor(traj, B, m, hz));
 			say(
-				`| ${traj.label} | ${hz} | ${f(c[0]!.claim)} / ${f(c[0]!.display)} | ${f(c[1]!.claim)} / ${f(c[1]!.display)} | ${f(c[2]!.claim)} / ${f(c[2]!.display)} | ${f(c[3]!.claim)} / ${f(c[3]!.display)} |`,
+				`| ${traj.label} | SYNTHETIC | ${hz} | ${f(c[0]!.claim)} / ${f(c[0]!.display)} | ${f(c[1]!.claim)} / ${f(c[1]!.display)} | ${f(c[2]!.claim)} / ${f(c[2]!.display)} | ${f(c[3]!.claim)} / ${f(c[3]!.display)} |`,
 			);
 		}
 	}
@@ -186,15 +186,15 @@ export function syntheticTables(say: Say, series: WinMap): void {
 	for (const traj of [TRAJECTORIES.find((t) => t.id === "line1100")!, TRAJECTORIES.find((t) => t.id === "line400")!]) {
 		say(`### ${traj.label}`);
 		say();
-		say("| target Hz | reported position error mm | displayed cursor error mm | lag mean ms |");
-		say("| ---: | --- | --- | --- |");
+		say("| target Hz | src | reported position error mm | displayed cursor error mm | lag mean ms |");
+		say("| ---: | --- | --- | --- | --- |");
 		for (const hz of [100, 150, 210.81, 250, 330, 400, 500, 750, 1000]) {
 			const h = cursor(traj, B, "hold", hz);
 			const e = cursor(traj, B, "extrap", hz);
 			const hl = dist(runResampler(synOf(traj, B, 11).series.samples, { mode: "hold", rateHz: hz, provenance: "SYNTHETIC" }).map((x) => x.lagMs)).mean;
 			const el = dist(runResampler(synOf(traj, B, 11).series.samples, { mode: "extrap", rateHz: hz, provenance: "SYNTHETIC" }).map((x) => x.lagMs)).mean;
 			say(
-				`| ${f(hz, 2)} | ${f(h.claim)} → ${f(e.claim)} | ${f(h.display)} → ${f(e.display)} | ${f(hl, 2)} → ${f(el, 2)} |`,
+				`| ${f(hz, 2)} | SYNTHETIC | ${f(h.claim)} → ${f(e.claim)} | ${f(h.display)} → ${f(e.display)} | ${f(hl, 2)} → ${f(el, 2)} |`,
 			);
 		}
 		say();

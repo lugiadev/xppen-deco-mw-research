@@ -16,7 +16,7 @@
 // Nothing here reads a byte back. The device has no read command; a byte-exact backup is a CRC
 // bisection, which is why the vendor tool takes minutes for 128 KiB.
 
-import { encodeRange } from "./hexrecords";
+import { RECORD, encodeRange, encodeRecord } from "./hexrecords";
 import {
 	APP_BASE,
 	ERASE_END,
@@ -28,6 +28,7 @@ import {
 	buildRecord,
 } from "./flash";
 import {
+	buildFrame,
 	crc16,
 	eraseRequest,
 	finalizeRequest,
@@ -149,11 +150,22 @@ export function preflight(plan: DeployPlan): StepResult[] {
 		);
 		push(
 			"reset-vector",
-			(reset & 1) === 1 && reset >= start && reset < end,
-			`reset vector 0x${reset.toString(16)} must be odd and inside the image; a passing gate with a bad vector is the one-way door`,
+			(reset & 1) === 1 && reset >= APP_BASE && reset < PROGRAM_LIMIT,
+			`reset vector 0x${reset.toString(16)} must be odd and inside the application window; a passing gate with a bad vector is the one-way door`,
 		);
 	}
 	return steps;
+}
+
+function concat(parts: Uint8Array[]): Uint8Array {
+	const total = parts.reduce((n, p) => n + p.length, 0);
+	const out = new Uint8Array(total);
+	let at = 0;
+	for (const p of parts) {
+		out.set(p, at);
+		at += p.length;
+	}
+	return out;
 }
 
 function crcOfBlank(length: number): number {
@@ -164,8 +176,8 @@ class Session {
 	constructor(private readonly transport: Transport) {}
 
 	/** Send a frame and wait for its reply; null means the device said nothing. */
-	request(frame: Uint8Array): Uint8Array | null {
-		this.transport.send(frame);
+	request(payload: Uint8Array): Uint8Array | null {
+		this.transport.send(buildFrame(payload));
 		const report = this.transport.poll();
 		if (!report) return null;
 		return parseReport(report);
@@ -182,6 +194,41 @@ class Session {
 	}
 }
 
+
+/**
+ * Cut a byte range into command-3 payloads.
+ *
+ * Two constraints, both from the walker at 0x08002D36:
+ *   - records are whole within a frame (the walker restarts at payload[1] and keeps no record
+ *     state, so a split record is parsed as garbage);
+ *   - each frame carries its own extended-address record (the base is RAM state at 0x2000028C, so
+ *     without it a dropped frame would leave the rest of the span pointing at 0x0000xxxx).
+ */
+export function programFrames(
+	address: number,
+	span: Uint8Array,
+	options: { recordChunk?: number; frameBudget?: number } = {},
+): Uint8Array[] {
+	const recordChunk = options.recordChunk ?? DEFAULTS.recordChunk;
+	const frameBudget = options.frameBudget ?? DEFAULTS.frameBudget;
+	const encoded = encodeRange(address, span, { chunk: recordChunk });
+	const frames: Uint8Array[] = [];
+	let cursor = 0;
+	while (cursor < encoded.parts.length) {
+		const chunk: Uint8Array[] = [];
+		let size = 0;
+		while (cursor < encoded.parts.length && size + encoded.parts[cursor].bytes.length <= frameBudget) {
+			size += encoded.parts[cursor].bytes.length;
+			chunk.push(encoded.parts[cursor].bytes);
+			cursor++;
+		}
+		if (chunk.length === 0) throw new Error(`a ${encoded.parts[cursor].bytes.length}-byte record exceeds the frame budget`);
+		const base = encoded.parts[cursor - chunk.length].address & 0xffff0000;
+		const prelude = encodeRecord(RECORD.extLinear, 0, Uint8Array.of((base >>> 24) & 0xff, (base >>> 16) & 0xff));
+		frames.push(programRequest(concat([prelude, ...chunk])));
+	}
+	return frames;
+}
 
 /** Run the whole transaction. Stops at the first step that cannot be confirmed. */
 export function deploy(plan: DeployPlan, transport: Transport): DeployResult {
@@ -265,14 +312,11 @@ export function deploy(plan: DeployPlan, transport: Transport): DeployResult {
 		const length = Math.min(verifySpan, plan.image.length - at);
 		const address = plan.start + at;
 		const span = plan.image.subarray(at, at + length);
-		const encoded = encodeRange(address, span, { chunk: recordChunk });
-		let cursor = 0;
-		while (cursor < encoded.bytes.length) {
-			const take = Math.min(frameBudget, encoded.bytes.length - cursor);
-			const frame = programRequest(encoded.bytes.subarray(cursor, cursor + take));
-			const reply = session.request(frame);
+		const frames = programFrames(address, span, { recordChunk, frameBudget });
+		for (let i = 0; i < frames.length; i++) {
+			const reply = session.request(frames[i]);
 			if (!reply) {
-				steps.push({ name: "program", ok: false, detail: `no reply for the frame at record offset ${cursor} of 0x${address.toString(16)}` });
+				steps.push({ name: "program", ok: false, detail: `no reply for frame ${i + 1}/${frames.length} of 0x${address.toString(16)}` });
 				result.stoppedAt = "program";
 				return result;
 			}
@@ -283,7 +327,6 @@ export function deploy(plan: DeployPlan, transport: Transport): DeployResult {
 				result.stoppedAt = "program";
 				return result;
 			}
-			cursor += take;
 		}
 		const got = session.rangeCrc(address, length);
 		const want = crc16(span);

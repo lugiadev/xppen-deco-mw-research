@@ -28,7 +28,8 @@ export function freshDevice(options: Partial<MockOptions> & { flash?: FlashModel
 /** The application region of the stock image: 0x08003800 .. 0x0800B000. */
 export function stockApp(): Uint8Array {
 	const image = stockImage();
-	return image.slice(APP_BASE - FLASH_BASE, 0xb000 - FLASH_BASE);
+	// 0xB000 is the first file offset past the application region in the stock image.
+	return image.slice(APP_BASE - FLASH_BASE, 0xb000);
 }
 
 /** Send one host frame and return the reply payload, or null for silence. */

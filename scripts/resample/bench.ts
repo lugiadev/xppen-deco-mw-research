@@ -37,6 +37,9 @@ export function main(): string {
 	say("  real capture's inter-report intervals, quantised to integer wire counts, ±0.5 count of");
 	say("  noise. Every number from this feedstock is a model output, not a measurement.");
 	say();
+	say("Every report the resampler emits carries `provenance: REAL | SYNTHETIC`, and every per-stream");
+	say("row below repeats it in the `src` column. Aggregate tables name the feedstock in the heading.");
+	say();
 	say("Frame model: `EP 0x83` has `bInterval = 1`, so a report accepted at frame `f` reaches the");
 	say("host at `f + 1 ms`. One report per frame leaves, at most. Every mode pays that millisecond;");
 	say("it cancels between modes and not against zero, so it is printed in every lag column.");
@@ -76,16 +79,16 @@ export function main(): string {
 		);
 		say();
 		say(
-			"| mode | Hz | emitted/s | distinct/s | branch hold/lin/extrap % | lag mean / p95 ms | fresh mean ms | interval p50 / p95 / p99 ms |",
+			"| mode | src | Hz | emitted/s | distinct/s | branch hold/lin/extrap % | lag mean / p95 ms | fresh mean ms | interval p50 / p95 / p99 ms |",
 		);
-		say("| --- | ---: | ---: | ---: | --- | --- | ---: | --- |");
+		say("| --- | --- | ---: | ---: | ---: | --- | --- | ---: | --- |");
 		for (const cad of CAD) {
 			for (const v of VARIANTS) {
 				const r = runResampler(series[w].samples, { mode: v.mode, rateHz: cad, provenance: "REAL", holdBackMs: v.back });
 				const l = lag(r);
 				const iv = inter(r);
 				say(
-					`| ${v.id} | ${cad} | ${f(ratePerSec(r), 1)} | ${f(distinctRate(r), 1)} | ${branchMix(r)} | ${f(l.mean, 2)} / ${f(l.p95, 2)} | ${f(fresh(r).mean, 2)} | ${f(iv.p50, 2)} / ${f(iv.p95, 2)} / ${f(iv.p99, 2)} |`,
+					`| ${v.id} | REAL | ${cad} | ${f(ratePerSec(r), 1)} | ${f(distinctRate(r), 1)} | ${branchMix(r)} | ${f(l.mean, 2)} / ${f(l.p95, 2)} | ${f(fresh(r).mean, 2)} | ${f(iv.p50, 2)} / ${f(iv.p95, 2)} / ${f(iv.p99, 2)} |`,
 				);
 			}
 			say();

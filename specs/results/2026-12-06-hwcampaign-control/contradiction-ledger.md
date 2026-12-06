@@ -2002,3 +2002,55 @@ contact off, position untouched. That prevents a frozen in-range cursor.
 **Deviation, stated rather than hidden:** the brief asked for the `0xC0`/`0xF2` idle codes, but neither has a
 measured byte pattern in the captures (`0xF2` absent entirely, `0xC0` once in 9,677). **No idle frame was
 synthesised**, because inventing one would be fabricating a protocol message.
+
+## CL-115 — Resampling revisited: bounded causal extrapolation wins BOTH axes · **resolved, and it reverses the earlier rejection**
+
+The resampling branch was closed twice on the grounds that it bought accuracy at a latency cost. **That was the wrong
+comparison.** Measured over 17 trajectories at three cadences:
+
+| Target | Extrapolation error | Hold error | Delta | Lag: extrap / hold |
+|---|---:|---:|---:|---|
+| 250 Hz | **1.414 mm** | 2.825 mm | −1.412 | **1.21 / 4.07 ms** |
+| 500 Hz | **0.896 mm** | 2.138 mm | −1.242 | **1.18 / 3.71 ms** |
+| 1000 Hz | **0.666 mm** | 1.990 mm | −1.325 | **1.20 / 3.92 ms** |
+
+**There is no latency/accuracy crossover in the causal family.** It wins both, because a hold's positional
+error *is* its staleness (3.92 ms) and a predictor's lag is one millisecond of wire. **It removes 2.8 ms of
+latency while improving accuracy.**
+
+### The distinction that matters, and it is where the old rejection went wrong
+
+**0 of 51 rows favour a resampler at the sample instant. 48 of 51 favour it at the display instant** (3 stationary
+ties, 0 losses).
+
+> At the instant the device *measured*, the truth is already known and any manufactured value is strictly worse.
+> A resampler's entire value is in the **3.7 ms of every 4.716 ms that carry no report.**
+
+The earlier rejection asked "does it improve the reported coordinate?" — the answer is **no, and it is no precisely
+because the question was aimed at the measured instant.** The right question is "does it improve the coordinate
+between reports?" — and the answer is yes, by ~1.3 mm, at lower lag.
+
+### Interpolation: correctly NOT shipped, for the right reason
+
+On a frame-locked emitter, the instant described and the instant sent are the same millisecond, so **a bracket can
+never close** — interpolation degenerates to an exact hold on all four windows at all three cadences. Bought with a
+one-period hold-back it brackets 95 % of emissions at **6.13 ms lag against the hold's 3.92**.
+
+**Its defect is not accuracy — it reconstructs a missing report 5.8× better than a hold. Its defect is that you
+have to wait for it.**
+
+### The gate on every model number
+
+**Synthetic-to-real ratio: extrapolation 1.10 (transfers), bracketed interpolation 0.23.** A synthetic path
+understates interpolation's real error **4×**, because a real stall advances 1.01 periods while 3.00 elapse.
+
+> **Any interpolation argument built on synthetic data is optimistic by a factor of four.** That is now a standing
+> caution for this project.
+
+### The bound, and the cadence crossing
+
+- **Bound: 4 mm.** Inert below 848 mm/s; binding only in the flick regime. At 1100 mm/s the peak reversal overshoot
+  never exceeded **0.53× the hold's own worst error at the same moment** — so the overshoot objection does not
+  survive measurement either.
+- **Cadence: 500 Hz is the knee.** 250→500 saves 1.50 mm (hold) / 1.14 mm (extrap); 500→1000 saves 0.32 / 0.48.
+  Above 1000 Hz there is no frame to gain.
