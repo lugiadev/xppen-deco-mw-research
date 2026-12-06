@@ -1602,3 +1602,53 @@ about tooling friction, not about analytical reliability.
 
 **A second, duplicate brief was dispatched by the coordinator in the same window and has been cancelled** — it
 would have written the same dossier path as the resumed run. The resumed run is the live one.
+
+## CL-99 — "Serialisation is 90 % of latency" versus 0.868 ms · **resolved, and the model was doubly wrong**
+
+The owner flagged this, correctly. P4's latency decomposition said "one frame turn is 90 % of it" with a
+4.6875 ms serialisation term. CL-79 then established the link runs at **115200**, where a 10-byte frame
+serialises in **0.868 ms**. Both numbers cannot be right.
+
+**P4 was wrong on two counts:** it used 9 bytes at 19200 (4.6875 ms) when the frame is 10 bytes at 115200, and
+it conflated the **inter-sample period** with **serialisation time**.
+
+### The corrected decomposition, and the two metrics that must stop being merged
+
+| Component | Value | Grade |
+|---|---:|---|
+| Serialise 10 B at 115200 | **0.868 ms** | V |
+| RX ISR + parse | < 0.020 ms | V path |
+| Build + queue + FIFO | ≈ 0.002 ms | I |
+| Wait for USB IN token (`bInterval` 1) | 0…1.0 ms, mean 0.500 | V bound |
+| Host URB re-arm | 0.013 ms p50 | V |
+| **Transport latency** (measured → host) | **1.403 ms mean / 1.903 ms max** | I |
+| Panel pacing wait (sample taken → transmission) | 0…4.716 ms, mean 2.358 | V period |
+| **Data freshness** (measured → host) | **3.761 ms mean / 6.619 ms max** | I |
+
+**Serialisation is 62 % of transport latency and 23 % of freshness age. Panel pacing is 63 % of freshness.**
+
+### Why the distinction matters for the reopened work
+
+It means "90 % of latency is the wire" was wrong, **and** that the dominant freshness term is the panel's own
+inter-sample interval — which is precisely what a resampler cannot create and a higher panel rate would fix.
+
+## CL-100 — The +4.72 ms resampling penalty was one algorithm's cost, not resampling's cost
+
+P23 measured "firmware brackets = +4.72 ms before the wire" and that number was used to reject firmware
+resampling. **It is the cost of lookahead interpolation**, which must hold frame N until frame N+1 arrives before
+it can emit anything between them.
+
+**A newest-sample emitter adds zero bracketing latency**: it emits the most recent complete sample at each tick
+and discards nothing. Its added latency is the tick only.
+
+So the rejection was of **one algorithm**, not of firmware resampling. The owner is right to reopen it, and the
+distinction belongs in the record: **bracketing costs a period; holding costs nothing.**
+
+## CL-101 — One-report-per-frame is a design choice, not a hardware constraint
+
+The stock firmware builds one report per parsed frame, from one call site. Nothing in the USB stack, the
+endpoint, or the descriptor requires that: endpoint `0x83` is an interrupt IN with `bInterval = 1`, the bus is
+18 % utilised, and the MCU has three orders of magnitude of compute headroom.
+
+**"One report per frame" is an implementation decision that no measurement constrains.** Recorded because it was
+being treated as architecture.
