@@ -2249,3 +2249,72 @@ at `0x08003800` and the program range was bounded to the stock image's own conte
 **A destructive command whose reply is silent must be verified by reading the result, not by
 waiting for an acknowledgement.** The erase was complete and was reported as failed; a fragile
 recovery procedure was nearly attempted twice because of it.
+
+## CL-120 — The RC dereferenced a configuration word as a pointer, on every USB interrupt
+
+`rc-e8443d821d31` is retired. It is not a performance regression; it is a crash.
+
+### The defect, instruction for instruction
+
+Stock at `0x08006414` begins with the object pointer **already in r0**:
+
+```
+08006414  c068        ldr r0, [r0, #0xc]    ; r0 = [object + 0x0C] = OTG MMIO base (0x50000000)
+08006416  0121        movs r1, #1
+08006418  4069        ldr r0, [r0, #0x14]   ; GINTSTS
+```
+
+The RC's `sof_tick` at `0x0800F62C` prepends one load:
+
+```
+0800f62c  40f22860    movw r0, #0x628
+0800f630  c2f20000    movt r0, #0x2000       ; r0 = 0x20000628
+0800f634  0068        ldr r0, [r0]           ; r0 = *(0x20000628)   <-- NOT A POINTER
+0800f636  0028        cmp r0, #0
+0800f638  14d0        beq 0x0800f664
+0800f63a  c068        ldr r0, [r0, #0xc]     ; dereferences a configuration word
+0800f63c  4069        ldr r0, [r0, #0x14]    ; GINTSTS read from a wild address
+```
+
+Stock uses `0x20000628` as the object **base**; the RC loads the word *at* that base and then treats
+that word as a pointer. The extra `ldr r0,[r0]` is the whole bug.
+
+### Why it enumerated and then died
+
+`*(0x20000628)` is zero immediately after reset, so `cmp r0,#0 ; beq` takes the "no SOF" path and the
+device boots normally — which is why it enumerated as `28BD:0936` with all five collections.
+Stock's own USB initialisation then writes configuration fields into that object, making the word
+nonzero. **The next USB interrupt dereferences it.** The fault lands in `HardFault_handler`, which is
+`B .` at `0x08000A2C` — an infinite loop with no watchdog, no USB service, no recovery.
+
+That is the observed sequence exactly: enumerate, work for a moment, then vanish from the bus.
+
+### The second defect
+
+`refresh` at `0x0800F898` pushes `{r4,lr}` and all three exits (`0x0800F8B6`, `0x0800F8D4`,
+`0x0800F8D8`) pop only `{pc}`, loading the saved `r4` into PC and leaking the return address.
+`loadStale` repeats it at `0x0800F958`. Separately `rc_emit` pushes 28 bytes against an 8-byte
+aligned SP. This one only reaches the cadence path — but defect 1 runs in **every** mode, including 0.
+
+### Corrections to my earlier reasoning
+
+- **My "uninitialised selector RAM" hypothesis was wrong.** There is a magic guard at
+  `0x0800F60C–0x0800F62A`: `0x200046FC` is compared with `0x31504458`, and on mismatch the first
+  seven words are cleared before the magic is written last. It runs before the first emit. Selector
+  initialisation was not the defect, though it is still conditional on a matching magic.
+- **My host-side claim was wrong twice over.** MI_02's error 121 is consistent with the USB
+  interrupt never returning, not with a host transport problem.
+
+### Why 660 tests passed
+
+The TypeScript model began with initialised state and a supplied mode, fed already-decoded arrivals,
+and assumed successful USB delivery. The patch tests checked byte layout, branch targets and equality
+to a previous cave. The 270 Capstone checks passed on these exact bytes. **None of them executed the
+integrated interrupt path, checked stack balance, or ran reset with retained SRAM.**
+
+### Rule earned
+
+**A verifier that re-encodes the bytes it just wrote is not a verifier.** Every check confirmed the
+patch matched its own source; none asked whether the source was correct. Differential testing against
+stock behaviour, at instruction level and with real register state, is the only thing that would have
+caught this.
