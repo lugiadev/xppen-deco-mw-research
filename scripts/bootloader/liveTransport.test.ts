@@ -30,8 +30,13 @@ const SPENT_WITH_WRITE = `---\nid: XD-97\nlifecycle: spent\ngrants: [device-writ
 const DRAFT_WITH_WRITE = `---\nid: XD-96\nlifecycle: draft\ngrants: [device-write]\n---\n`;
 
 describe("DeviceWriteGrant", () => {
-	test("the repository as it stands grants nothing, so no live write path can be built", () => {
-		expect(() => DeviceWriteGrant.fromRepository()).toThrow(MissingGrantError);
+	test("the repository's grant comes from XD-08 and from nothing else", () => {
+		// This used to assert that no grant existed at all. It does now: the owner authorised one
+		// deployment of one artifact. The assertion that matters is not "nothing is granted" but
+		// "exactly what the owner granted is granted, and nothing more".
+		const grant = DeviceWriteGrant.fromRepository();
+		expect(grant.isGranted).toBe(true);
+		expect(grant.citations).toEqual(["XD-08-performance-rc-deployment"]);
 	});
 
 	test("a spent decision does not grant, even when it lists device-write", () => {
