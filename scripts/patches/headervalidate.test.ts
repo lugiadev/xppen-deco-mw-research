@@ -73,14 +73,15 @@ describe("patch placement", () => {
 		const mine = new Set(spanOf(headervalidate.ops));
 		const theirs = spanOf(diagnosticCounter.ops);
 		expect(theirs.filter((a) => mine.has(a))).toEqual([]);
-		// Build A's caves end at 0x0800AB5F; this cave opens at 0x0800AB60.
-		expect(CAVE_HEADER).toBeGreaterThan(0x0800ab5f);
-		expect(Math.max(...theirs)).toBeLessThan(CAVE_HEADER);
+		// All three caves share one 1 KiB page; the header cave opens above both of Build A's.
+		expect(CAVE_HEADER).toBeGreaterThan(Math.max(...theirs));
+		expect(CAVE_HEADER).toBe(0x0800f4a0);
 	});
 
 	test("every cave byte is inside the free-flash region and every hook byte inside the application", () => {
-		expect(CAVE_HEADER).toBeGreaterThanOrEqual(0x0800ab08);
+		expect(CAVE_HEADER).toBeGreaterThanOrEqual(0x0800ed40);
 		expect(caveEnd - 1).toBeLessThan(0x0801c000);
+		expect(CAVE_HEADER + 0x100 - 1).toBeLessThan(0x0800f800); // one 1 KiB page
 		expect(HOOK_PARSE_HEADER).toBeGreaterThanOrEqual(0x08003800);
 		expect(HOOK_PARSE_HEADER + 3).toBeLessThanOrEqual(0x0800ab07);
 	});

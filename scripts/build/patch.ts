@@ -34,10 +34,23 @@ export const APP_REGION: Region = {
 	note: "application region (vector table at 0x08003800, last application byte 0x0800ab07)",
 };
 
-// 70,904 bytes of 0xFF between the application and the settings block. Measured on the stock
-// image, not assumed: see specs/results/2026-12-08-i1-build-pipeline/README.md.
+// Free flash starts where the boot scatter volume ends, not where the application region ends.
+// 52,928 bytes of 0xFF, measured on the stock image and re-proved reference by reference in
+// specs/results/2026-12-08-rc-cave-ownership/README.md.
 export const FREE_FLASH: Region[] = [
-	{ start: 0x0800ab08, end: 0x0801bfff, note: "free flash cave between application and settings" },
+	{ start: 0x0800ed40, end: 0x0801bfff, note: "free flash above the scatter volume, below settings" },
+];
+
+// The Keil scatter table at 0x0800A810 has two live entries and both destinations are RAM, so the
+// flash side is data the boot code names and never a cave. Entry 0 is an LZ stream at 0x0800A830
+// that decodes to 1160 bytes from 721 (measured end 0x0800AB00); its declared length 0x488 reaches
+// 0x0800ACB7, over-declaring by 0x1B7 bytes of blank flash. Entry 1 is a zero-fill segment
+// (fn 0x0800A4C0, `movs r0,#0` then `stm r1!,{r0}`) whose src field 0x0800AB08 is filler. Both are
+// refused as write targets: the measured stream because it is live data, the filler span because
+// the table names it and the image does not say it is free.
+export const SCATTER_DATA: Region[] = [
+	{ start: 0x0800a830, end: 0x0800ab00, note: "scatter entry 0 source: 721-byte LZ stream for 0x20000000" },
+	{ start: 0x0800ab08, end: 0x0800ed3f, note: "scatter entry 1 src field: zero-fill segment for 0x20000488" },
 ];
 
 export const BOOTLOADER_REGION: Region = {
@@ -123,6 +136,15 @@ export function validatePatch(patch: Patch): void {
 		const last = regionFor(lastAddress);
 		if (!last || last.start !== first.start) {
 			throw new Error(`${patch.id}: op at 0x${op.addr.toString(16)} straddles a region boundary`);
+		}
+		// A writable region can still be somebody's data volume. The scatter spans are checked
+		// per byte so an op cannot sit half in one and half out.
+		for (let i = 0; i < op.bytes.length; i++) {
+			const a = op.addr + i;
+			const owner = SCATTER_DATA.find((r) => a >= r.start && a <= r.end);
+			if (owner) {
+				throw new Error(`${patch.id}: op at 0x${op.addr.toString(16)} writes into ${owner.note} (0x${a.toString(16)})`);
+			}
 		}
 		for (let i = 0; i < op.bytes.length; i++) {
 			const a = op.addr + i;

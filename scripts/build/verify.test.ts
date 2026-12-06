@@ -73,17 +73,17 @@ describe("corruption is caught", () => {
 	});
 
 	test("a declared change passes and is listed", () => {
-		const op = { addr: 0x0800ab08, bytes: [0x00, 0xbf], note: "probe" };
+		const op = { addr: 0x0800f400, bytes: [0x00, 0xbf], note: "probe" };
 		const { image } = applyPatch(stock, patch([op]));
 		const result = verify(image, stock, patch([op]));
 		expect(result.ok).toBe(true);
-		expect(result.byteDiff.map((c) => c.address)).toEqual([0x0800ab08, 0x0800ab09]);
+		expect(result.byteDiff.map((c) => c.address)).toEqual([0x0800f400, 0x0800f401]);
 	});
 
 	test("a declared op whose bytes never landed is reported", () => {
-		const op = { addr: 0x0800ab08, bytes: [0x00, 0xbf], note: "probe" };
+		const op = { addr: 0x0800f400, bytes: [0x00, 0xbf], note: "probe" };
 		const result = verify(stock, stock, patch([op]));
 		expect(result.ok).toBe(false);
-		expect(result.unaccounted).toEqual([0x0800ab08, 0x0800ab09]);
+		expect(result.unaccounted).toEqual([0x0800f400, 0x0800f401]);
 	});
 });

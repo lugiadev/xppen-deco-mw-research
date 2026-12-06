@@ -49,8 +49,8 @@ const GATE_B = 0x080099d8;
 /** `MOVS R0,#1 ; POP.W {R3-R7,LR} ; B.W sub_8007108` — stock's only discard. */
 const FLUSH = 0x08009920;
 
-/** First byte after Build A's two caves (`0x0800AB08..0x0800AB4B`, `0x0800AB4C..0x0800AB5F`). */
-export const CAVE_HEADER = 0x0800ab60;
+/** 0x0800F4A0: the third cave in the same 1 KiB page as Build A's, clear of both. */
+export const CAVE_HEADER = 0x0800f4a0;
 const CAVE_LIMIT = 0x100;
 
 /**

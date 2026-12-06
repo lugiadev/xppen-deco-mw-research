@@ -31,10 +31,23 @@ import {
 	subsReg,
 } from "../build/thumb";
 
-/** Free-flash cave: first byte of the gap between the application and the settings block. */
-export const CAVE_BUILDER = 0x0800ab08;
-/** Second cave, placed immediately after the first. */
-export const CAVE_RX = 0x0800ab4c;
+/**
+ * Cave placement. See specs/results/2026-12-08-rc-cave-ownership/README.md for the proof.
+ *
+ * 0x0800F400 is the first 1 KiB-aligned address above the boot scatter volume. The scatter table
+ * at 0x0800A810 names two flash spans — the 721-byte compressed stream at 0x0800A830 and the
+ * filler src field 0x0800AB08 of the zero-fill segment — and this address is above both, 1,729
+ * bytes above the far end of the wider declared span. Across the 52,928-byte 0xFF run
+ * 0x0800ED40..0x0801BFFF the stock image holds seven 32-bit words that fall in range and no
+ * 16-bit word at all; every one of the seven is an instruction encoding or compressed byte, not
+ * a pointer, and no branch, table branch or movw/movt pair reaches the span.
+ *
+ * The previous address, 0x0800AB08, is the `src` field of scatter entry 1 — a byte the vendor's
+ * own segment table names. Both caves now sit in one 1 KiB page that nothing in the image names.
+ */
+export const CAVE_BUILDER = 0x0800f400;
+/** Second cave, inside the same 1 KiB page, 0x1C bytes after the builder cave's literal pool. */
+export const CAVE_RX = 0x0800f460;
 
 /**
  * Counter RAM, top of the 14,656-byte free region above the application's initial MSP.

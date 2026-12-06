@@ -8,7 +8,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	APP_REGION,
+	FREE_FLASH,
 	type Patch,
+	SCATTER_DATA,
 	STOCK_SHA256,
 	applyPatch,
 	assertBuildOutputPath,
@@ -82,8 +84,8 @@ describe("write rules", () => {
 		expect(() =>
 			validatePatch(
 				patch([
-					{ addr: 0x0800ab08, bytes: [1, 2, 3, 4], note: "a" },
-					{ addr: 0x0800ab0a, bytes: [9, 9], note: "b" },
+					{ addr: 0x0800f400, bytes: [1, 2, 3, 4], note: "a" },
+					{ addr: 0x0800f402, bytes: [9, 9], note: "b" },
 				]),
 			),
 		).toThrow(/overlapping/);
@@ -93,30 +95,50 @@ describe("write rules", () => {
 		expect(() =>
 			validatePatch(
 				patch([
-					{ addr: 0x0800ab08, bytes: [1, 2], note: "a" },
-					{ addr: 0x0800ab0a, bytes: [3, 4], note: "b" },
+					{ addr: 0x0800f400, bytes: [1, 2], note: "a" },
+					{ addr: 0x0800f402, bytes: [3, 4], note: "b" },
 				]),
 			),
 		).not.toThrow();
 	});
 
 	test("an op without a note is refused", () => {
-		expect(() => validatePatch(patch([{ addr: 0x0800ab08, bytes: [1, 2], note: "" }]))).toThrow(/no note/);
+		expect(() => validatePatch(patch([{ addr: 0x0800f400, bytes: [1, 2], note: "" }]))).toThrow(/no note/);
+	});
+
+	test("an op inside the boot scatter volume is refused, writable region or not", () => {
+		// 0x0800A900 and 0x0800AA00 are inside the entry 0 stream, which is inside the application
+		// region — only the scatter span stands between them and a write.
+		for (const addr of [0x0800a900, 0x0800aa00]) {
+			expect(() => validatePatch(patch([{ addr, bytes: [1, 2], note: "scatter" }]))).toThrow(/scatter/);
+		}
+		// 0x0800AB08, the src field of entry 1, is refused twice over: above the application region
+		// and inside a declared span.
+		expect(() => validatePatch(patch([{ addr: 0x0800ab08, bytes: [1, 2], note: "old cave" }]))).toThrow(
+			/outside the writable regions|scatter/,
+		);
+	});
+
+	test("the free-flash region opens above the scatter volume and closes below settings", () => {
+		const [free] = FREE_FLASH;
+		expect(free!.start).toBe(0x0800ed40);
+		expect(free!.end).toBe(0x0801bfff);
+		expect(SCATTER_DATA.every((r) => r.end < free!.start || r.start > free!.end)).toBe(true);
 	});
 
 	test("an odd address is refused", () => {
-		expect(() => validatePatch(patch([{ addr: 0x0800ab09, bytes: [1, 2], note: "odd" }]))).toThrow(/aligned/);
+		expect(() => validatePatch(patch([{ addr: 0x0800f401, bytes: [1, 2], note: "odd" }]))).toThrow(/aligned/);
 	});
 
 	test("a declared write reports before/after per byte", () => {
-		const { changes } = applyPatch(stock, patch([{ addr: 0x0800ab08, bytes: [0x00, 0x01], note: "probe" }]));
+		const { changes } = applyPatch(stock, patch([{ addr: 0x0800f400, bytes: [0x00, 0x01], note: "probe" }]));
 		expect(changes.length).toBe(2);
-		expect(changes[0]).toMatchObject({ address: 0x0800ab08, offset: 0xab08, before: 0xff, after: 0x00 });
-		expect(changes[1]).toMatchObject({ address: 0x0800ab09, before: 0xff, after: 0x01 });
+		expect(changes[0]).toMatchObject({ address: 0x0800f400, offset: 0xf400, before: 0xff, after: 0x00 });
+		expect(changes[1]).toMatchObject({ address: 0x0800f401, before: 0xff, after: 0x01 });
 	});
 
 	test("a write of the existing byte reports no change", () => {
-		const { changes } = applyPatch(stock, patch([{ addr: 0x0800ab08, bytes: [0xff, 0xff], note: "noop write" }]));
+		const { changes } = applyPatch(stock, patch([{ addr: 0x0800f400, bytes: [0xff, 0xff], note: "noop write" }]));
 		expect(changes.length).toBe(0);
 	});
 

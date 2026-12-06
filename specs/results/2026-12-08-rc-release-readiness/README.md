@@ -23,7 +23,7 @@ Two independent mandatory gates fail. Neither is a matter of confidence or cauti
 | Gate | Verdict |
 |---|---|
 | **§6 recovery** | **RECOVERY NOT ESTABLISHED** |
-| **§4 cave ownership** | **both builds place code in flash that has an owner** |
+| **§4 cave ownership** | **SATISFIED** — both builds rebuilt on proven-unowned flash and re-verified |
 
 The owner's instruction was explicit: *"Do not hide unresolved blockers behind conditional or optimistic
 wording."* So: there is no deployment-ready release candidate. What exists is a working pipeline, two builds
@@ -167,21 +167,37 @@ record, so a naive append is confounded by the existing record at `0x0801C240`.
 the vendor CLI, whose writes are labelled `FFF3` and whose `dfu` drives `MI_02` — the wrong interface, proven
 inert.
 
-### Cave ownership — the second blocker
+### Cave ownership — **RESOLVED**
 
-Both builds place code inside **`0x0800AB08..0x0800ED3F`**, which is the **source of scatter-load entry 1**: every
-boot copies 16,952 bytes from there into RAM `0x20000488`, the stack region.
+Both builds originally placed code inside **`0x0800AB08..0x0800ED3F`**. That address range was investigated properly, and the outcome corrected my own diagnosis in one direction while confirming it in another.
 
-| Cave | Address | Owned? |
+**What I got wrong:** scatter entry 1's `fn 0x0800A4C0` is not a copy — it is `movs r0,#0; stm r1!,{r0}; subs r2,r2,#4; bne`, a **zero-fill** that never reads the source field. The copy routine sits 14 bytes earlier at `0x0800A4B2`. **Nothing was ever copied from `0x0800AB08` into RAM.**
+
+**What I got right:** the address was still **unowned**. Replaying the decompressor from its own listing yields 1160 bytes out of 721 from stream `0x0800A830..0x0800AB00` — which leaves `0x0800AB08` **seven bytes past live data**, inside entry 0's over-declared length, holding entry 1's filler source field.
+
+**The "references" into the blank region were not references.** Seven 32-bit words pointed inside `0x0800ED40..0x0801BFFF`. Four of them carry `0x0800F04F` — which is the instruction encoding `4f f0 00 08` for `mov.w r8,#0`, not a load. The rest were misaligned decode artifacts inside compressed data. No branch, no table branch, no `movw`/`movt` reaches that region.
+
+**Relocated, with proof:** caves now at `0x0800F400` (68 B) and `0x0800F460` (20 B) — one 1 KiB page, 116 of 1024 bytes used. `0xFF` throughout; zero 16-bit words image-wide; 1,729 bytes above `0x0800ED3F`, 52,224 below settings; outside bootloader and app.
+
+**Structurally fixed, not just moved:** `FREE_FLASH` narrowed to `0x0800ED40..0x0801BFFF` and `SCATTER_DATA` is now refused per byte by `validatePatch`, so the old placement **cannot be rebuilt**.
+
+| Build | Old (invalid) | New (verified) |
 |---|---|---|
-| Build A builder | `0x0800AB08` | **yes — scatter source** |
-| Build A receive | `0x0800AB4C` | **yes — scatter source** |
-| Build E | `0x0800AB60` | **yes — scatter source** |
+| `counters` | `96c774d410b9…` | **`cb49f935d91805b9f1435a5d09533fcf58aa934d0759fe3c740d2db275d7d5ee`** |
+| `headervalidate` | `90ac48058131…` | **`19e6b093b171a9516f0b…`** |
 
-**The pipeline's `writable-region` check accepted any declared cave without asking whether it was owned.** The
-check let the defect through by construction.
+### And the verifier now proves it can fail
 
-**Both builds must be rebuilt with caves in proven-unowned flash and re-verified.**
+The rebuilt `capstone_verify.py` resolves literals from Capstone operands, emits literal pools as `.word` spans so they are never counted as code, and replaces the `or True` with three real target checks — including "a branch into free flash must land on bytes this build wrote."
+
+| Binary | Result |
+|---|---|
+| `counters-cb49f935d918` | **36 checks, 0 failed** |
+| `headervalidate-19e6b093b171` | **63 checks, 0 failed** |
+| `counters-96c774d410b9` (old) | **FAILS 4 checks** — `scatter-volume-untouched` first, at `0x0800AB08` |
+| `--self-test` | **catches 10 of 10** named corruptions |
+
+**That last row is the point.** The tool now fails the binary it previously passed. A check that cannot fail is not a check, and this one now demonstrably can.
 
 ---
 

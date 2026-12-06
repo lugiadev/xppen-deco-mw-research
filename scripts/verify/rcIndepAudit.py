@@ -23,14 +23,14 @@ from capstone import CS_AC_WRITE, CS_OP_IMM, CS_OP_MEM, CS_OP_REG
 
 BASE = 0x08000000
 SIZE = 131072
-BUILT = "artifacts/builds/counters-96c774d410b9.bin"
+BUILT = "artifacts/builds/counters-cb49f935d918.bin"
 IDENTITY = "artifacts/builds/identity-f6e8eb565043.bin"
 STOCK = "artifacts/blobs/deco-mw/ic902-main-f6e8eb565043.bin"
 
 SEND_HOOK, SEND_TARGET = 0x08006A54, 0x08006934
 RX_HOOK, PARSER = 0x080098A2, 0x0800990C
-CAVE_BUILDER, CAVE_BUILDER_LEN = 0x0800AB08, 68
-CAVE_RX, CAVE_RX_LEN = 0x0800AB4C, 20
+CAVE_BUILDER, CAVE_BUILDER_LEN = 0x0800F400, 68
+CAVE_RX, CAVE_RX_LEN = 0x0800F460, 20
 CAVE_LO, CAVE_HI = CAVE_BUILDER, CAVE_RX + CAVE_RX_LEN
 RAM_FRAMES, RAM_RX = 0x20007FF0, 0x20007FF2
 SP_INIT, BUFFER = 0x200046C0, 0x2000050C
@@ -244,8 +244,9 @@ def main():
     cave_img = stock[CAVE_LO - BASE:CAVE_HI - BASE]
     check(all(b == 0xFF for b in cave_img), "stock bytes all 0xFF across both caves",
           f"0x{CAVE_LO:08x}..0x{CAVE_HI - 1:08x}")
-    check(next(md.disasm(stock[0x0800AB0E - BASE:0x0800AB10 - BASE], 0x0800AB0E), None) is None,
-          "the word at 0x0800ab0e does not decode in stock (a live branch there would fault)")
+    check(CAVE_LO > 0x0800ED3F and CAVE_HI < 0x0801C000,
+          "both caves sit above every flash span the boot scatter table names",
+          f"scatter 0x0800a830..0x0800ed3f, caves 0x{CAVE_LO:08x}..0x{CAVE_HI - 1:08x}")
 
     print("\n== C. hook sites: stock instruction, patched instruction")
     for hook, want, cls, who in ((SEND_HOOK, SEND_TARGET, "bl", "send"), (RX_HOOK, PARSER, "b.w", "rx")):
@@ -308,19 +309,12 @@ def main():
         if t is not None:
             stock_lits.append((a, t))
     inside = sorted(set((a, t) for a, t in stock_lits if any(lo <= t <= hi for lo, hi in ops.values())))
-    # 0x0800AA6C is a decode inside the data blob 0x0800A980..0x0800AB07: that blob contains
-    # vpmin.s16 and vbit (NEON, unexecutable on Cortex-M4F) and every PC-relative load in it
-    # reads a non-address constant. Adjudicated as data, not a live literal reference.
-    adjudicated = (0x0800AA6C, CAVE_RX + 8)
-    unexpected = [h for h in inside if h != adjudicated]
-    check(not unexpected, "every stock literal read into a patched span is adjudicated data",
-          ", ".join(f"0x{a:08x} reads 0x{t:08x}" for a, t in inside))
-    for a, t in unexpected:
+    # The caves moved to 0x0800F400..0x0800F473, a page no stock literal reads. There is no
+    # adjudication left to make: an empty list here is the claim, and one hit falsifies it.
+    check(not inside, "no stock PC-relative load reads a word from a patched span",
+          ", ".join(f"0x{a:08x} reads 0x{t:08x}" for a, t in inside) or "0 reads")
+    for a, t in inside:
         REPORT["findings"].append(f"live literal 0x{t:08x} read by 0x{a:08x} would be overwritten")
-    blob = stock[0x0800A980 - BASE:0x0800AB08 - BASE]
-    neon = [i for i in range(0, len(blob) - 3, 2)
-            if (x := next(md.disasm(blob[i:i + 4], 0x0800A980 + i), None)) and x.mnemonic.startswith(("v", "vm"))]
-    check(len(neon) >= 2, "the blob holding that decode contains unexecutable NEON", f"{len(neon)} NEON decode(s)")
     check(built[0x0800A820 - BASE:0x0800A824 - BASE] == stock[0x0800A820 - BASE:0x0800A824 - BASE],
           "the stock word 0x0800ab08 at 0x0800a820 is unchanged by the patch",
           f"0x{struct.unpack('<I', stock[0x0800A820 - BASE:0x0800A824 - BASE])[0]:08x}")
@@ -364,16 +358,12 @@ def main():
     branches, literals = sweep(built, md)
     entries = sorted(set((a, m, t) for a, m, t in branches if CAVE_LO <= t < CAVE_HI))
     expected = {(SEND_HOOK, "bl", CAVE_BUILDER), (RX_HOOK, "b.w", CAVE_RX),
-                (CAVE_BUILDER + 64, "b.w", SEND_TARGET), (CAVE_RX + 12, "b.w", PARSER)}
-    # 0x0800AAFA is a decode of a literal-pool block read by the ldr at 0x0800A9F4 (target
-    # 0x0800AAE0); that block contains an unconditional b at 0x0800AAEA and the NEON vbit at
-    # 0x0800AADA, which Cortex-M4 cannot execute. Adjudicated as data, not an entry.
-    artifact = (0x0800AAFA, "blo", CAVE_LO + 6)
-    extra = [e for e in entries if e not in expected and e != artifact]
+                (CAVE_BUILDER + 56, "b.w", SEND_TARGET), (CAVE_RX + 12, "b.w", PARSER)}
+    # The caves are no longer inside the compressed data blob, so there is no decode artefact to
+    # excuse: every branch into the page must be one of the four the patch wrote.
+    extra = [e for e in entries if e not in expected]
     check(not extra, "every branch into either cave is patch-internal",
           f"{len(entries)} hits: " + ", ".join(f"0x{a:08x} {m}->0x{t:08x}" for a, m, t in entries))
-    check(next(md.disasm(stock[0x0800AAEA - BASE:0x0800AAEC - BASE], 0x0800AAEA), None).mnemonic == "b",
-          "the block containing the 0x0800aafa decode ends in an unconditional b in stock")
     for e in extra:
         REPORT["findings"].append(f"unexpected cave entry 0x{e[0]:08x} {e[1]} 0x{e[2]:08x}")
     ram_refs = [(a, t, v) for a, t, v in literals if v in (RAM_FRAMES, RAM_RX, RAM_FRAMES + 1, RAM_RX + 1)]
