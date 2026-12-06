@@ -309,3 +309,37 @@ express key, this is the one sequence that can work.
 If it still does not, the PA15 route is **electrically dead on this board revision** — the key is
 not on that pin — and the remaining routes are the Artery ROM bootloader via `BOOT0`, SWD, or the
 vendor.
+
+## ADDENDUM 3 — no alternate entry, and the reset routine is unreachable
+
+Verified against both binaries:
+
+```
+stock 080050ea  00f0dbb8   b.w  0x080052a4     ; IRQ67 body -> stock dispatcher
+RC    080050ea  0af089ba   b.w  0x0800f600     ; IRQ67 body -> sof_tick
+```
+
+The RC changed the **branch target of the IRQ67 vector body**, nothing else. There is no earlier entry
+point: every OTG global interrupt — reset, enumeration done, endpoint zero, SOF, RX, suspend — reaches
+`sof_tick` first and the stock dispatcher second. That is why the fault can fire before
+`SET_CONFIGURATION`, and it also means there is no interrupt path that bypasses the bad load.
+
+The CPU reset routine at `0x0800654C` writes `SCB->AIRCR` (`0xE000ED0C`) with the VECTKEY pattern —
+an ordinary software system reset:
+
+```
+0800654c  ldr  r0, [pc, #0x18]     ; &SCB->AIRCR
+0800654e  dsb  sy
+08006552  ldr  r2, [pc, #0x18]
+08006554  ldr  r1, [r0]
+08006556  and  r1, r1, #0x700
+0800655a  orrs r1, r2
+0800655c  str  r1, [r0]            ; request system reset
+```
+
+It is reachable only by code that is running. With the core wedged in the fault loop, nothing can call
+it, and **no host action can assert `NRST`** — the USB peripheral reset arm at `0x08005594` reinitialises
+endpoints and returns; it never reaches this routine.
+
+**Conclusion for host-side reset: impossible.** A genuine MCU reset is required, and it must come from
+power removal (`BOOT0`/`NRST` access) or from the battery rail actually dropping.
