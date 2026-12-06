@@ -141,6 +141,53 @@ for (const cad of CADENCES) {
 	}
 }
 say();
+say("## 5. Is a window-C stall reconstructable at all?");
+say();
+say("Every stall run in window C: how many nominal periods elapsed between the two reports that");
+say("bracket it, and how many periods the delivered coordinate actually advanced. This re-derives the");
+say("P3 §7 position-advance test independently — it has to be re-derived, because every");
+say("reconstruction above is scored against the coordinate sequence, and the coordinate sequence is");
+say("not the pen path.");
+say();
+const elapsed: number[] = [];
+const advanced: number[] = [];
+const deficitMm: number[] = [];
+for (let i = 1; i < series.C.samples.length; i++) {
+	const slots = series.C.slots[i]! - series.C.slots[i - 1]!;
+	if (slots < 3) continue;
+	const before = series.C.samples[i - 1]!;
+	const after = series.C.samples[i]!;
+	const chord = Math.hypot(after.x - before.x, after.y - before.y);
+	const steps: number[] = [];
+	for (let k = -3; k <= 2; k++) {
+		const ifFirst = series.C.samples[i - 1 + k];
+		const ifSecond = series.C.samples[i - 1 + k + 1];
+		if (!ifFirst || !ifSecond) continue;
+		if (Math.abs(ifSecond.tMs - ifFirst.tMs) > NOMINAL_PERIOD_MS * 1.8) continue;
+		steps.push(Math.hypot(ifSecond.x - ifFirst.x, ifSecond.y - ifFirst.y));
+	}
+	steps.sort((x, y) => x - y);
+	const nb = steps[Math.floor(steps.length / 2)] ?? 0;
+	if (nb <= 0) continue;
+	elapsed.push(slots);
+	advanced.push(chord / nb);
+	deficitMm.push((slots - chord / nb) * nb * MM_PER_COUNT);
+}
+say(`Runs measured: ${elapsed.length}.`);
+say();
+say("| quantity | p50 | p95 | max |");
+say("| --- | ---: | ---: | ---: |");
+const e1 = d2(elapsed);
+const e2 = d2(advanced);
+const e3 = d2(deficitMm);
+say(`| periods elapsed | ${f(e1.p50, 2)} | ${f(e1.p95, 2)} | ${f(e1.max, 2)} |`);
+say(`| periods the coordinate advanced | ${f(e2.p50, 2)} | ${f(e2.p95, 2)} | ${f(e2.max, 2)} |`);
+say(`| travel moved but never reported, mm | ${f(e3.p50, 2)} | ${f(e3.p95, 2)} | ${f(e3.max, 2)} |`);
+say();
+
+
+// ─── 11 ─────────────────────────────────────────────────────────────────────────────────────
+
 syntheticSections({ say, f, pct, series, pr });
 
 console.log(out.join("\n"));

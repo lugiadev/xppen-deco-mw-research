@@ -108,6 +108,10 @@ success criterion changes.
 | **H-AV** | a resampler placed in IRQ 67 is correct and one on a 1 kHz timer is silently wrong | **supported** | emit clock must be the poll clock | P22 |
 | **H-AW** | the busy gate could halve a 1 kHz resampled rate to 500 Hz | **live, device-only** | whether the class callback fires per service or per poll | CL-78 |
 
+| **H-AX** | the wire is the bottleneck | **REFUTED** | 18.4 % utilisation; 5.5x headroom | CL-79/CL-80 |
+| **H-AY** | the panel paces itself at ~211/s at 115200, idling ~3.85 ms per frame | **supported** | two independent routes | CL-80 |
+| **H-AZ** | the open sequence (B2 02 MM) is a mode transition that could change panel pacing | **live, leading** | it is the only thing that changes the link; M must be echoed | CL-82 |
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

@@ -61,6 +61,8 @@ judged exactly as hard as external ones.
 
 | P22 | Pi / DeepSeek | Resample feasibility | **outstanding** | derived a checkable budget then reproduced the known figure from it; found the FPU is never enabled; identified the placement trap | none found |
 
+| P19 | Pi / DeepSeek | CL-61 reconciliation | **outstanding** | resolved a four-way contradiction by finding the failing claim; re-derived the residue test properly; showed the 4.716 ms period says nothing about frame length | none found |
+
 ---
 
 ## 2. Recurring analytical mistakes

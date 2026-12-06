@@ -1274,6 +1274,103 @@ on whether the class callback fires per service or per poll.
 **That cadence is not determinable offline.** It is the single measurement that decides whether the resampling
 branch can reach 1 kHz at all, and it is device-only.
 
+## CL-79 — CL-61 RESOLVED: claim 2 was wrong. USART2 was at **115200**, not 19200 · **resolved**
+
+The four-way contradiction is broken, and the failing claim is the one I have treated as bedrock since pass 5:
+"USART2 runs at exactly 19200."
+
+**Verified directly, twice over:**
+
+```
+08006802  MOVS R0, #1
+08006804  MOVS R4, #1
+08006806  BL   sub_8007000        ← USART2 (channel 1) opened at BOOT
+```
+
+and the initialised config it reads: `00 c2 01 00` = **0x0001C200 = 115200**.
+
+`sub_8006B28` — the only writer of the baud field — has **one** call site, `0x08007618` with `0x4B00` (19200),
+**inside `sub_8007604`** (the pen-open routine). `sub_8007604` is reached **only** from the main-loop bit-29
+branch, and bit 29 is set **only** by host HID output reports on `sub_800A29C`: command `0xCC`, or `0xB2` with
+payload `02 xx`.
+
+**So 19200 exists only after the host asks for it. At boot, and whenever the host has not sent that command,
+USART2 is at 115200.**
+
+### The arithmetic that makes this certain
+
+At 19200, a 10-byte frame takes 5.208 ms → **192.0 frames/s ceiling**, and no receiver clocked at 19200 can
+exceed it. Measured: **210.91 / 210.81 Hz**, and **205.4 distinct/s**.
+
+**210.91 > 192.** The link cannot have been at 19200 during any capture. That is not an inference about scope;
+it is arithmetic. Whatever the host did before the capture window, **the line was running at ≥ ~21,100 baud,
+and almost certainly at the 115200 the boot path configures.**
+
+### What that does to every conclusion built on 19200
+
+| Claim | Status |
+|---|---|
+| "the wire is ~96 % utilised" | **withdrawn.** At 115200 a 10-byte frame is 868 µs; the panel paces at ~211/s, so the line is **~18 % busy** |
+| "91.0 bit-times ≈ a 9-byte frame" | **withdrawn as numerology.** 4.716 ms × 19,200 was a coincidence at the wrong rate. At 115200 the same period is 543 bit-times — meaningless |
+| "9-byte frames" | **withdrawn.** The count-based argument (2466 distinct in 12 s > 2304 at 10 bytes at 19200) also assumed the wrong baud. At 115200, 10-byte frames give **1152/s capacity** and 205.5/s is 18 % of it |
+| "the wire is the binding constraint" | **withdrawn.** 5.5× headroom |
+| P7's crossover at 83,250 baud | **we are already 1.4× ABOVE it** |
+| A1 / A3 / A4 transport architectures | **pointless** — there is nothing to free up |
+| CL-47's baud probe | **moot** — the fast path is already the default |
+
+**CL-29, CL-52, CL-54, CL-65's bit-time reasoning: all built on 19200 and all now unsupported.** The
+contradiction they were trying to explain does not exist.
+
+## CL-80 — The real picture: the panel paces itself, and the wire is wide open
+
+| Quantity | Value |
+|---|---|
+| Baud during capture | **115200** (boot default) |
+| 10-byte frame on the wire | 868 µs |
+| Measured inter-report period | 4.716 ms |
+| Frame busy fraction | **18.4 %** |
+| Capacity at 115200, 10-byte frames | **1152 frames/s** |
+| Measured | 211/s |
+
+**The panel sends 10 bytes, then idles ~3.85 ms.** That is exactly the "paced, not saturated" signature P19
+predicted, and it is now confirmed by two independent routes — the boot configuration and the arithmetic that
+excludes 19200.
+
+**The ceiling is entirely panel-side.** P7 measured the panel class as capable of ~925 Hz scan; this one paces
+at 211/s. The wire could carry 5.5× more and is doing nothing.
+
+## CL-81 — And a second operating state exists that nobody has exercised
+
+The firmware implements **two distinct states**:
+
+| State | Trigger | Baud | Blob sent | Reports observed |
+|---|---|---|---|---|
+| **Default / unopened** | boot | **115200** | no | **yes — 211/s, what all four captures show** |
+| **Opened** | host `B2 02` or `0xCC` | 19200 | yes, `HW08` 31-byte | never observed |
+
+So the vendor's open sequence **lowers** the link to 19200 — a 192/s ceiling — while the unopened state runs at
+115200. The vendor's "200 RPS" claim is consistent with the *opened* state's 192/s ceiling.
+
+**The unopened state is faster on the wire and is the one our captures measured.** That is the opposite of what
+the campaign assumed for twelve turns: I treated the opened/19200 state as the real operating mode and the
+115200 default as vestigial. It is the other way round — **115200 is the live streaming state, and the open
+command is a mode transition we have never observed.**
+
+## CL-82 — What this reopens
+
+**P18's `M` channel is now the most interesting thing in the project again**, and on better grounds than before.
+`M` is set as part of the open sequence, the panel must echo it, and the open sequence is *the only thing that
+changes the link*. If a mode transition can change the baud from 115200 to 19200, **a mode transition may also
+change the panel's pacing.** That is now the single strongest hypothesis for raising the rate.
+
+**And it is testable without guessing:** the open command is at `B2 02 MM`; the panel's answer is byte 8 of
+frame 2. The 256-value oracle (CL-72) now has a much better reason to exist.
+
+**The settling measurement changed too.** P19 asked for a line capture to distinguish 8.68 µs bit-times (115200)
+from 52.08 µs (19200). With the arithmetic above, that question is already answered: it must be 8.68 µs. A
+capture would confirm it and would measure the **inter-frame gap**, which is the panel's pacing signature —
+~3.85 ms if it is pacing itself.
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

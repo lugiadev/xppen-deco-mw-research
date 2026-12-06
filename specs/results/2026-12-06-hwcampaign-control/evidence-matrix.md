@@ -197,6 +197,14 @@ is where the ceiling lives.
 | 150 | Bootloader app-CRC check | **none** - SP plausibility test only at sub_8002710 | V | W6, CL-77 | P22's open risk closed |
 | 151 | 1 kHz osTimer placement | builds a 2nd 1 kHz, 60-550 ppm drift, 1 frame lost/doubled per 2-15 s | E | P22 | silent failure; wrong placement |
 
+| 152 | USART2 baud at boot | **115200** (`00 c2 01 00` in .data; `MOVS R0,#1` -> `sub_8007000` at 0x08006806) | V | P19 + verified here | **overturns 12 turns of 19200 reasoning** |
+| 153 | When 19200 is written | only by `sub_8007604`, reached only via host `B2 02` / `0xCC` | V | P19 | never at boot, never by the panel |
+| 154 | Baud during the captures | **cannot be 19200** - 210.91 Hz > the 192.0/s ceiling at 19200 | V | arithmetic | so it was ~115200 |
+| 155 | Line utilisation | **~18.4 %**, not 96 % | V | 868 us frame in a 4.716 ms period | 5.5x headroom |
+| 156 | Capacity at 115200, 10 B frames | **1152 frames/s** | V | arithmetic | measured 211/s = 18 % |
+| 157 | '91 bit-times matches a 9-byte frame' | **withdrawn - numerology at the wrong baud** | V | CL-79 | at 115200 the period is 543 bit-times |
+| 158 | Second operating state | opened state (19200 + HW08 blob) never observed | V | CL-81 | 115200 is the live streaming state |
+
 ## What this does not grant
 
 No device interaction, no firmware write, no flashing, no protection change, no hardware modification,

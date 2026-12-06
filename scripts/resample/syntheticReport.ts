@@ -91,7 +91,7 @@ function gateAtTurns(traj: Traj): { atTurn: number; after: number; turns: number
 }
 
 // ─── 6 ──────────────────────────────────────────────────────────────────────────────────────
-say("## 5. Overshoot at a direction change — measured on controlled reversals");
+say("## 6. Overshoot at a direction change — measured on controlled reversals");
 say();
 say("The captures cannot answer this: window C contains **one** reversal and window D about five, both");
 say("too few to be a measurement. So this table uses trajectories whose turning point is known");
@@ -131,7 +131,7 @@ for (const a of ALGO_ORDER) {
 say();
 
 // ─── 5 ──────────────────────────────────────────────────────────────────────────────────────
-say("## 6. Delivered-cursor error on controlled trajectories (MODEL — synthetic truth)");
+say("## 7. Delivered-cursor error on controlled trajectories (MODEL — synthetic truth)");
 say();
 say("Sample instants are the measured inter-report intervals of window B; positions are quantised to");
 say("integer wire counts plus ±0.5 count of sensor noise. Truth is exact at every instant, so this is");
@@ -157,7 +157,7 @@ for (const traj of TRAJECTORIES) {
 say();
 
 // ─── 7 ──────────────────────────────────────────────────────────────────────────────────────
-say("## 7. Cadence ceiling — how much of the target each family can actually deliver");
+say("## 8. Cadence ceiling — how much of the target each family can actually deliver");
 say();
 say("Window C, the window with stalls. A bracketed stream cannot emit a value before the report that");
 say("closes its bracket arrives, and the drain is one report per USB frame, so raising the target");
@@ -175,7 +175,7 @@ for (const cad of [212, 250, 300, 400, 500, 750, 1000]) {
 	);
 }
 say();
-say("## 8. The crossover — where a variant stops covering its own latency");
+say("## 9. The crossover — where a variant stops covering its own latency");
 say();
 say("Constant-velocity straight line on the window B timing, 1000 Hz emission. Delta is mean delivered");
 say("cursor error minus stock's, in mm, so negative means the variant wins. A bracketed method cannot");
@@ -203,7 +203,7 @@ for (const a of ALGO_ORDER) {
 say();
 
 // ─── 8 ──────────────────────────────────────────────────────────────────────────────────────
-say("## 9. Steady motion versus a stall — the two questions have different answers");
+say("## 10. Steady motion versus a stall — the two questions have different answers");
 say();
 say(`Window B steady probes: ${prSteady.length}. Window C probes across a real gap of 2.5+ slots: ${prStall.length}.`);
 say("Same estimators, same truth class, different question.");
@@ -230,52 +230,6 @@ for (const a of ALGO_ORDER) {
 say();
 
 // ─── 10 ─────────────────────────────────────────────────────────────────────────────────────
-say("## 10. Is a window-C stall reconstructable at all?");
-say();
-say("Every stall run in window C: how many nominal periods elapsed between the two reports that");
-say("bracket it, and how many periods the delivered coordinate actually advanced. This re-derives the");
-say("P3 §7 position-advance test independently — it has to be re-derived, because every");
-say("reconstruction above is scored against the coordinate sequence, and the coordinate sequence is");
-say("not the pen path.");
-say();
-const elapsed: number[] = [];
-const advanced: number[] = [];
-const deficitMm: number[] = [];
-for (let i = 1; i < series.C.samples.length; i++) {
-	const slots = series.C.slots[i]! - series.C.slots[i - 1]!;
-	if (slots < 3) continue;
-	const before = series.C.samples[i - 1]!;
-	const after = series.C.samples[i]!;
-	const chord = Math.hypot(after.x - before.x, after.y - before.y);
-	const steps: number[] = [];
-	for (let k = -3; k <= 2; k++) {
-		const ifFirst = series.C.samples[i - 1 + k];
-		const ifSecond = series.C.samples[i - 1 + k + 1];
-		if (!ifFirst || !ifSecond) continue;
-		if (Math.abs(ifSecond.tMs - ifFirst.tMs) > NOMINAL_PERIOD_MS * 1.8) continue;
-		steps.push(Math.hypot(ifSecond.x - ifFirst.x, ifSecond.y - ifFirst.y));
-	}
-	steps.sort((x, y) => x - y);
-	const nb = steps[Math.floor(steps.length / 2)] ?? 0;
-	if (nb <= 0) continue;
-	elapsed.push(slots);
-	advanced.push(chord / nb);
-	deficitMm.push((slots - chord / nb) * nb * MM_PER_COUNT);
-}
-say(`Runs measured: ${elapsed.length}.`);
-say();
-say("| quantity | p50 | p95 | max |");
-say("| --- | ---: | ---: | ---: |");
-const e1 = d2(elapsed);
-const e2 = d2(advanced);
-const e3 = d2(deficitMm);
-say(`| periods elapsed | ${f(e1.p50, 2)} | ${f(e1.p95, 2)} | ${f(e1.max, 2)} |`);
-say(`| periods the coordinate advanced | ${f(e2.p50, 2)} | ${f(e2.p95, 2)} | ${f(e2.max, 2)} |`);
-say(`| travel moved but never reported, mm | ${f(e3.p50, 2)} | ${f(e3.p95, 2)} | ${f(e3.max, 2)} |`);
-say();
-
-
-// ─── 11 ─────────────────────────────────────────────────────────────────────────────────────
 say("## 11. Closed-form cross-check — does the measurement match the arithmetic?");
 say();
 say("The emitter is a simulation, so it has to be checked against arithmetic that does not depend on");
@@ -304,6 +258,6 @@ say("| --- | ---: | --- |");
 say(`| error if the cursor froze on the newest report | v x ${f(hl, 2)} ms | measured hold latency |`);
 say("| error with a perfect predictor at 1000 Hz | v x 0.5 ms | 1 ms dispatch grid |");
 say("| best possible improvement at 1100 mm/s | 2.66 mm | difference of the two |");
-say("| measured improvement at 1100 mm/s | 2.36 mm | §8, extrapQuad |");
+say("| measured improvement at 1100 mm/s | 2.36 mm | §10, extrapQuad |");
 say();
 }
