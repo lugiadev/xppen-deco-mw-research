@@ -1,0 +1,6 @@
+2026-12-06T15:09:19.951Z	attempt	program body 0x8003808..0x800ab07
+2026-12-06T15:09:24.953Z	ok	program-body
+2026-12-06T15:09:25.015Z	ok	verify-body
+2026-12-06T15:09:25.015Z	attempt	arm-sp
+2026-12-06T15:09:25.039Z	ok	verify-head
+2026-12-06T15:09:25.039Z	ok	arm-sp

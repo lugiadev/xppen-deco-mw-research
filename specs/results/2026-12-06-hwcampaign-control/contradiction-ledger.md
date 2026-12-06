@@ -2189,3 +2189,63 @@ requires either a live application or a programming write.
 **Therefore: no software-only independent recovery path exists on this unit.** The only mechanism
 that survives a dead application is the AT32F415 system-memory bootloader, entered by asserting
 `BOOT0` across a reset — a physical pin, behind the case, never exercised on `XHW-01`.
+
+## CL-119 — The erase worked; the restore worked; the classifier lied twice
+
+### What actually happened during the "unconfirmed erase"
+
+The journal said `erase: no reply to cmd 2`. A read-only `cmd 4` map of all 32 × 4 KiB spans
+afterwards settled it:
+
+| Region | Result |
+|---|---|
+| `0x08000000..0x08002FFF` | **matches stock** — bootloader intact |
+| `0x08003000` | differs (straddles intact bootloader tail + erased app head) |
+| `0x08004000..0x0800AFFF` | **erased, all `0xFF`** |
+| `0x0800B000..` | matches stock (blank there) |
+| `0x0801C000` | **erased** — the settings store, exactly as row 9 predicted |
+
+**The erase had completed.** `cmd 2` simply does not reply — the reply `{02}` the disassembly
+implied is either absent or arrives after any sane timeout. Treating silence as failure was the
+error, and it cost a session.
+
+### The restore
+
+Because the flash was already blank, no second erase was needed. Programming the archived stock
+image straight over the blank region worked on the first pass:
+
+```
+39 frames programmed
+verify-body: every 4 KiB span matched
+arm-sp: reset vector at +4, SP last
+verify-head: matched
+finalize: device left the bus (error 1167 on the next read) — the expected exit
+→ 28BD:0936 re-enumerated with all five collections, 12-byte pen interface present
+```
+
+**Total downtime: one session.** The bootloader was never damaged because the erase window starts
+at `0x08003800` and the program range was bounded to the stock image's own content extent.
+
+### The two classifier defects
+
+1. **`ERROR_GEN_FAILURE` on the transition read was read as "not delivered".** Windows' own PnP
+   journal showed ten successful `0936↔FFF1` transitions in 22 minutes. The firmware posts event
+   bit 30 from `0x08009FFE` when the `0xC8` string request arrives — the *request* is the signal.
+2. **`Bun.sleepSync` blocked the event loop**, so promise callbacks never ran and every spin-wait
+   reported a timeout after the I/O had already succeeded. Replaced with straight-line
+   `WaitForSingleObject` + `GetOverlappedResult`.
+
+### Corrections to the record
+
+- The bootloader window is **~10.75 s**, not "8–10 minutes".
+- `FFF1` declares **no report ID item**; Windows exposes byte 0 as a zero-ID slot and the 64 framed
+  bytes follow. Report ID is `0x00`, and the frame goes at offset 1.
+- **A replug is not required** for re-entry. `4a9c482`'s latch conclusion was wrong. The replug that
+  appeared to fix it was recovering a wedged host stack.
+- `cmd 2` does not report its own success. Erase must be confirmed by reading back, never by waiting.
+
+### The rule this earns
+
+**A destructive command whose reply is silent must be verified by reading the result, not by
+waiting for an acknowledgement.** The erase was complete and was reported as failed; a fragile
+recovery procedure was nearly attempted twice because of it.
